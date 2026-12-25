@@ -8,9 +8,11 @@ print '2 — Открыть панель в браузере, оставить i
 read -r 'choice?Выбери 1 или 2. Для отмены нажми Enter. '
 case "$choice" in
   1)
-    print 'Сохранять размер окна при показе и скрытии вкладок? Это общая настройка iTerm2. Откат доступен в меню «Тема».'
-    read -r 'keep?1 — включить, Enter — оставить как есть. '
-    if [[ $keep == 1 ]]; then
+    print 'Настройки вкладок и размера действуют на все окна iTerm2. Откат доступен в меню «Тема».'
+    read -r 'keep?1 — сохранять размер, 2 — вкладки слева и сохранение размера, Enter — оставить как есть. '
+    if [[ $keep == 2 ]]; then
+      exec /bin/zsh install --new-copy --iterm --vertical-tabs
+    elif [[ $keep == 1 ]]; then
       exec /bin/zsh install --new-copy --iterm --keep-window-size
     fi
     exec /bin/zsh install --new-copy --iterm ;;

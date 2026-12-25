@@ -28,7 +28,13 @@ def test_no_takeover(monkeypatch, tmp_path):
         setup.own_service("local.taskbot.web")
 
 
-def test_install_repeat_and_optional_steps(monkeypatch, tmp_path):
+@pytest.mark.parametrize(("options", "forwarded"), [
+    ([], []),
+    (["--keep-window-size"], ["--keep-window-size"]),
+    (["--vertical-tabs"], ["--vertical-tabs"]),
+    (["--keep-window-size", "--vertical-tabs"], ["--vertical-tabs"]),
+])
+def test_install_repeat_and_optional_steps(monkeypatch, tmp_path, options, forwarded):
     monkeypatch.setattr(setup.Path, "home", lambda: tmp_path)
     monkeypatch.setattr(setup, "ROOT", tmp_path)
     monkeypatch.setattr(setup, "ENV", tmp_path / ".env")
@@ -54,11 +60,19 @@ def test_install_repeat_and_optional_steps(monkeypatch, tmp_path):
     assert "TELEGRAM_BOT_TOKEN" not in setup.os.environ
     assert not any("tg_inbox.setup_telegram" in cmd for cmd in calls)
     assert "http://127.0.0.1:8766" in calls
-    monkeypatch.setattr(sys, "argv", ["install", "--no-open", "--telegram", "--iterm"])
+    monkeypatch.setattr(sys, "argv", ["install", "--no-open", "--telegram", "--iterm", *options])
     setup.main()
-    assert (sys.executable, "-m", "tg_inbox.setup_iterm") in calls
+    assert (sys.executable, "-m", "tg_inbox.setup_iterm", *forwarded) in calls
     assert calls.index((sys.executable, "-m", "tg_inbox.setup_telegram")) < calls.index((setup.CLI, "bot-on"))
     assert user_command.read_text() == "mine"
     assert setup.ENV.stat().st_mode & 0o777 == 0o600
     assert dotenv_values(setup.ENV) == {"SAMPLE":"original", "WEB_PORT":"8766",
                                        "TASKBOT_SESSION_MODEL":"demo", "TASKBOT_SESSION_EFFORT":"medium"}
+
+
+@pytest.mark.parametrize("options", [[], ["--iterm", "--restore-iterm"]])
+def test_vertical_tabs_requires_iterm_install(monkeypatch, capsys, options):
+    monkeypatch.setattr(sys, "argv", ["install", "--vertical-tabs", *options])
+    with pytest.raises(SystemExit, match="2"):
+        setup.main()
+    assert "--vertical-tabs требует установки с --iterm" in capsys.readouterr().err

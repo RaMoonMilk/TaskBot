@@ -55,6 +55,16 @@ if [[ $# == 1 && ${1:-} == --update-iterm ]]; then
   exit 0
 fi
 if [[ ${1:-} == --check ]]; then
+  case ${TERM_PROGRAM:-} in
+    iTerm.app|iTerm2) print 'Режим установки: iTerm2 (--new-copy --iterm)' ;;
+    Orca|orca) print 'Режим установки: браузер с Orca (--new-copy)' ;;
+    '') if [[ -n ${ITERM_SESSION_ID:-} && -z ${ORCA_PANE_KEY:-} ]]; then
+          print 'Режим установки: iTerm2 (--new-copy --iterm)'
+        else
+          print 'Режим установки: браузер (--new-copy)'
+        fi ;;
+    *) print 'Режим установки: браузер (--new-copy)' ;;
+  esac
   for tool in uv codex brew; do
     command -v "$tool" || print "$tool отсутствует в PATH"
   done
@@ -64,7 +74,7 @@ if [[ ${1:-} == --check ]]; then
   exit 0
 fi
 if [[ ${1:-} == --help ]]; then
-  print './install [--new-copy | --fresh] [--iterm [--keep-window-size]] [--telegram] [--model ID] [--effort low|medium] [--no-open] | --check | --update-iterm | --restore-iterm'
+  print './install [--new-copy | --fresh] [--iterm [--vertical-tabs | --keep-window-size]] [--telegram] [--model ID] [--effort low|medium] [--no-open] | --check | --update-iterm | --restore-iterm'
   exit 0
 fi
 if [[ ${1:-} == --restore-iterm ]]; then

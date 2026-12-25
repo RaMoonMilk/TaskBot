@@ -53,7 +53,8 @@ def test_fresh_panel_does_not_import_projects_or_hub(tmp_path, monkeypatch):
         assert asyncio.run(hub_desk.connected()) is None
 
 
-def test_new_copy_window_size_opt_in_and_rollback(tmp_path, monkeypatch):
+@pytest.mark.parametrize("upgrade_to_vertical", [False, True])
+def test_new_copy_window_size_opt_in_and_rollback(tmp_path, monkeypatch, upgrade_to_vertical):
     current = {"TabViewType": 0, "HideTab": True, "Default Bookmark Guid": "original"}
     before = current.copy()
     monkeypatch.setattr(env, "INSTANCE", "a" * 32)
@@ -78,5 +79,18 @@ def test_new_copy_window_size_opt_in_and_rollback(tmp_path, monkeypatch):
         backup = path.read_bytes()
         env.change(db, True, path, installer=True, keep_size=True)
         assert path.read_bytes() == backup
+        if upgrade_to_vertical:
+            state = env.change(db, True, path, installer=True, vertical_tabs=True)
+            assert "Вкладки слева" in state["message"]
+            assert current == {**before, **{
+                key: value for key, value in env.tabs.PREFERENCES.items() if key != "HideTab"
+            }}
+            assert env.tabs.read_backup(path) == {
+                "TabViewType": 0,
+                **{key: None for key in env.tabs.SIZE_KEYS},
+            }
+            backup = path.read_bytes()
+            env.change(db, True, path, installer=True, vertical_tabs=True)
+            assert path.read_bytes() == backup
         env.change(db, False, path)
         assert current == before and not path.exists()

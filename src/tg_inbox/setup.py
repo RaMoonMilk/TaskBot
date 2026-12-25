@@ -107,14 +107,20 @@ def main():
     parser.add_argument("--no-open", action="store_true")
     parser.add_argument("--telegram", action="store_true")
     parser.add_argument("--keep-window-size", action="store_true")
+    parser.add_argument("--vertical-tabs", action="store_true")
     parser.add_argument("--iterm", action="store_true")
     parser.add_argument("--restore-iterm", action="store_true")
     parser.add_argument("--model")
     from .session_model import SESSION_EFFORTS
     parser.add_argument("--effort", choices=SESSION_EFFORTS)
     args = parser.parse_args()
-    if args.keep_window_size and (not args.iterm or args.restore_iterm):
-        parser.error("--keep-window-size требует --iterm")
+    options = []
+    if args.vertical_tabs:
+        options.append("--vertical-tabs")
+    elif args.keep_window_size:
+        options.append("--keep-window-size")
+    if options and (not args.iterm or args.restore_iterm):
+        parser.error(f"{options[0]} требует установки с --iterm")
     if args.restore_iterm:
         run(sys.executable, "-m", "tg_inbox.setup_iterm", "--restore")
         return
@@ -173,10 +179,10 @@ def main():
     if subprocess.run([codex, "login", "status"], capture_output=True).returncode:
         pending.append("Войди в Codex через codex login и повтори проверку.")
     if args.iterm:
-        options = ["--keep-window-size"] if args.keep_window_size else []
         result = subprocess.run([sys.executable, "-m", "tg_inbox.setup_iterm", *options], cwd=ROOT)
         if result.returncode:
-            pending.append("Заверши настройку iTerm2 по подсказке выше и повтори ./install --iterm.")
+            command = " ".join(["./install", "--iterm", *options])
+            pending.append(f"Заверши настройку iTerm2 по подсказке выше и повтори {command}.")
     if not args.no_open:
         opened = False
         if args.iterm and not result.returncode:

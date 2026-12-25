@@ -1,6 +1,7 @@
 from pathlib import Path
 import plistlib
 import subprocess
+from types import SimpleNamespace
 
 import pytest
 
@@ -34,6 +35,70 @@ def test_tab_preferences_reuse_and_restore(tmp_path, monkeypatch):
     setup_iterm.tab_preferences(backup, True)
     assert current == {"TabViewType": 3, "HideTab": True, "Other": "keep"}
     assert not backup.exists()
+
+
+def test_legacy_hide_tab_backup_can_still_be_restored(tmp_path, monkeypatch):
+    current = {"HideTab": False, "TabViewType": 2}
+    monkeypatch.setattr(setup_iterm, "read_preferences", current.copy)
+    monkeypatch.setattr(setup_iterm, "write_preference", current.__setitem__)
+    backup = tmp_path / "prefs.json"
+    backup.write_text('{"HideTab": true, "TabViewType": 1}')
+    setup_iterm.tab_preferences(backup, True)
+    assert current == {"HideTab": True, "TabViewType": 1}
+    assert not backup.exists()
+
+
+@pytest.mark.parametrize(("prefs", "expected"), [
+    ({"TabViewType": 2}, "Расположение вкладок iTerm2 — слева."),
+    ({"TabViewType": 0}, "Вкладки iTerm2 можно переместить влево с --iterm --vertical-tabs."),
+    ({"TabViewType": 2, "LoadPrefsFromCustomFolder": True},
+     "Расположение вкладок iTerm2 — настройки из отдельной папки."),
+])
+def test_check_reports_tab_position(tmp_path, monkeypatch, capsys, prefs, expected):
+    app = tmp_path / "iTerm.app"
+    write_iterm_app(app, "3.7.10")
+    monkeypatch.setattr(setup_iterm.sys, "platform", "darwin")
+    monkeypatch.setattr(setup_iterm, "app_path", lambda dirs: app)
+    monkeypatch.setattr(setup_iterm, "iterm_running", lambda: False)
+    monkeypatch.setattr(setup_iterm, "read_preferences", lambda: prefs)
+    monkeypatch.setattr(setup_iterm, "check_plugin", lambda applications: None)
+
+    assert setup_iterm.main(["--check"]) == 0
+    assert expected in capsys.readouterr().out
+
+
+def test_installer_vertical_tabs_and_restore(tmp_path, monkeypatch):
+    from tg_inbox import config, instance, iterm_environment as env
+
+    current = {"TabViewType": 1, "HideTab": False, "Default Bookmark Guid": "mine"}
+    before = current.copy()
+    def write(key, value):
+        if value is None:
+            del current[key]
+        else:
+            current[key] = value
+
+    monkeypatch.setattr(env, "INSTANCE", "a" * 32)
+    monkeypatch.setattr(env.themes, "INSTANCE", "a" * 32)
+    monkeypatch.setattr(env.themes, "SUFFIX", "-" + "a" * 32)
+    monkeypatch.setattr(env.themes, "PROFILE", tmp_path / "profiles/original.json")
+    monkeypatch.setattr(instance, "SUPPORT", tmp_path / "support")
+    monkeypatch.setattr(config, "load", lambda _: SimpleNamespace(data_dir=tmp_path))
+    monkeypatch.setattr(setup_iterm.sys, "platform", "darwin")
+    monkeypatch.setattr(setup_iterm, "ensure_app", lambda dirs: None)
+    monkeypatch.setattr(setup_iterm, "ensure_plugin", lambda applications: None)
+    monkeypatch.setattr(setup_iterm, "check_plugin", lambda applications: None)
+    monkeypatch.setattr(setup_iterm, "read_preferences", current.copy)
+    monkeypatch.setattr(setup_iterm, "write_preference", write)
+
+    assert setup_iterm.main(["--vertical-tabs"]) == 0
+    assert current == {**before, **{
+        key: value for key, value in setup_iterm.PREFERENCES.items() if key != "HideTab"
+    }}
+    assert (instance.SUPPORT / "iterm-appearance.json").exists()
+    assert setup_iterm.main(["--restore"]) == 0
+    assert current == before
+    assert not (instance.SUPPORT / "iterm-appearance.json").exists()
 
 
 def write_iterm_app(app, version):

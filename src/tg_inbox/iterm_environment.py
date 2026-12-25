@@ -41,10 +41,10 @@ def remove_panel(support, default_guid):
     receipt.unlink(missing_ok=True)
 
 
-def change(db, enabled, path, *, installer=False, keep_size=False):
+def change(db, enabled, path, *, installer=False, keep_size=False, vertical_tabs=False):
     current = themes.active_theme(db)
     if enabled:
-        if installer and db.get_setting(ENABLED) == "on" and not INSTANCE:
+        if installer and not (keep_size or vertical_tabs) and db.get_setting(ENABLED) == "on" and not INSTANCE:
             return status(db, path, "Настройки iTerm2 уже применены.")
         selected = current
         if selected["theme"] == "default":
@@ -54,10 +54,8 @@ def change(db, enabled, path, *, installer=False, keep_size=False):
             raise tabs.SetupError(tabs.MANUAL_TABS)
         themes.configure_theme(db, **selected)
         try:
-            if not INSTANCE:
-                tabs.tab_preferences(path, False)
-            elif keep_size:
-                tabs.tab_preferences(path, False, size_only=True)
+            if not INSTANCE or keep_size or vertical_tabs:
+                tabs.tab_preferences(path, False, size_only=keep_size and not vertical_tabs)
         except Exception:
             themes.configure_theme(db, **current)
             raise
@@ -68,14 +66,16 @@ def change(db, enabled, path, *, installer=False, keep_size=False):
         if current["theme"] != "default":
             db.set_setting(LAST, json.dumps(current))
         if not INSTANCE or path.exists():
-            tabs.tab_preferences(path, True, size_only=bool(INSTANCE))
+            tabs.tab_preferences(path, True)
         themes.configure_theme(db, "default", None)
         themes.cleanup_profiles(db, keep_guid=default_guid)
         remove_panel(path.parent, default_guid)
         db.set_setting(ENABLED, "off")
         message = "Новые вкладки используют твой исходный профиль iTerm2."
     if INSTANCE:
-        if enabled and keep_size:
+        if enabled and vertical_tabs:
+            message += " Вкладки слева и сохранение размера окна включены для всего iTerm2. Если нужно, перезапусти iTerm2 после завершения работы."
+        elif enabled and keep_size:
             message += " Сохранение размера окна включено для всего iTerm2. Если нужно, перезапусти iTerm2 после завершения работы."
         return status(db, path, message)
     return status(db, path, message + " Если окно не обновилось, перезапусти iTerm2 после завершения работы.")

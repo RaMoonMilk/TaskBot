@@ -219,8 +219,6 @@ def tab_preferences(path: Path, restore: bool, *, size_only: bool = False) -> No
         if current.get("LoadPrefsFromCustomFolder"):
             raise SetupError("iTerm2 загружает настройки из отдельной папки. " + MANUAL_TABS)
         if restore:
-            if size_only and before.keys() - SIZE_KEYS:
-                raise SetupError("Неожиданные параметры в резервной копии размера окна.")
             for key, original in before.items():
                 # A value changed later in iTerm2 belongs to the user.
                 if same(current.get(key), PREFERENCES[key]):
@@ -254,6 +252,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Настройка iTerm2 для TaskBot")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--keep-window-size", action="store_true")
+    modes.add_argument("--vertical-tabs", action="store_true")
     modes.add_argument("--restore", action="store_true", help="восстановить настройки вкладок")
     modes.add_argument("--check", action="store_true")
     modes.add_argument("--update-iterm", action="store_true")
@@ -274,11 +273,17 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print("Версия iTerm2 поддерживает браузерные профили.")
             print("iTerm2 открыт." if iterm_running() else "iTerm2 закрыт.")
-            check_plugin(applications)
             prefs = read_preferences()
             if app:
                 print("Сохранение размера окна iTerm2:", "включено" if all(
                     same(prefs.get(k), PREFERENCES[k]) for k in SIZE_KEYS) else "можно включить с --iterm --keep-window-size")
+                if prefs.get("LoadPrefsFromCustomFolder"):
+                    print("Расположение вкладок iTerm2 — настройки из отдельной папки.")
+                elif same(prefs.get("TabViewType"), PREFERENCES["TabViewType"]):
+                    print("Расположение вкладок iTerm2 — слева.")
+                else:
+                    print("Вкладки iTerm2 можно переместить влево с --iterm --vertical-tabs.")
+            check_plugin(applications)
             return 0 if compatible else 1
         if args.update_iterm:
             ensure_app(dirs, allow_update=True)
@@ -294,7 +299,8 @@ def main(argv: list[str] | None = None) -> int:
         from .iterm_environment import change
         db = DB(load(False).data_dir / "tg-inbox.db")
         try:
-            state = change(db, not args.restore, path, installer=True, keep_size=args.keep_window_size)
+            state = change(db, not args.restore, path, installer=True,
+                           keep_size=args.keep_window_size, vertical_tabs=args.vertical_tabs)
             print(state["message"])
             if not args.restore:
                 print(state.get("profile") or "TaskBot", "— Тема → Вкладки iTerm2 → Вернуть свои настройки. Или ./install --restore-iterm")
