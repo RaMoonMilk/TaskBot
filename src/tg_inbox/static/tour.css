@@ -103,6 +103,7 @@ body:has(#tik-tour:not([hidden])) #notifications-test { display:none; }
 .auto-profile-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
 #auto-profile-project { color:var(--strong); font-weight:600; overflow-wrap:anywhere; }
 #auto-profile-source-list { margin:6px 0 0; padding-left:20px; font-size:13px; line-height:1.45; overflow-wrap:anywhere; }
+#auto-profile-updated { color:var(--blue); font-size:13px; font-weight:600; }
 #auto-profile-source-list strong { color:var(--blue); }
 #auto-help #auto-profile-source-list li + li { margin-top:3px; }
 #auto-profile-status, #auto-profile-setup-status, #auto-profile-warning, .auto-profile-source-note { color:var(--muted); font-size:13px; }

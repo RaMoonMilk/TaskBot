@@ -71,6 +71,8 @@ def test_generation_and_safe_replacement(tmp_path, monkeypatch):
             control = AsyncMock(return_value="")
             monkeypatch.setattr(skill.iterm, "control", control)
             assert await post(dict(request, terminal="iterm")) == 409
+            positions = iter([3, 4])
+            monkeypatch.setattr(skill.sessions, "prompt_position", lambda *_: next(positions))
             control.return_value = "tab"
             assert await post(dict(request, terminal="iterm")) == 202
             assert control.await_args.args[:2] == ("prompt", "tab")

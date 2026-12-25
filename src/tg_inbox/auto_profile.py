@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import shutil
 import tempfile
+from time import time_ns
 
 from aiohttp import web
 
@@ -74,16 +75,29 @@ def generated_directory(panel, key):
     return panel.cfg.data_dir.resolve() / "auto-skills" / key
 
 
-def generated_files(panel, key):
+def generated_files(panel, key, records=None):
     folder = generated_directory(panel, key)
     result = {}
-    for name, record in history(panel, key).get("generated", {}).items():
+    if records is None:
+        records = history(panel, key).get("generated", {})
+    for name, record in records.items():
         if name not in SKILLS or not re.fullmatch(r"v-[a-z0-9_]+", record["folder"]):
             continue
         path = folder / record["folder"] / name / "SKILL.md"
         if usable(path, folder) and path.resolve() == path:
             result[name] = path
     return result
+
+
+def latest_mtime_ms(files):
+    latest = None
+    for path in files.values():
+        try:
+            timestamp = path.stat().st_mtime_ns // 1_000_000
+        except OSError:
+            continue
+        latest = timestamp if latest is None else max(latest, timestamp)
+    return latest
 
 
 def write_version(panel, key, chosen, data):
@@ -207,14 +221,16 @@ def snapshot(panel, root, key):
     draft, warning = draft_at(panel, key, saved)
     base = templates()
     selected = describe(panel, root, key)
-    files = {name: path.read_text() for name, path in generated_files(panel, key).items()
+    generated = generated_files(panel, key, saved.get("generated", {}))
+    files = {name: path.read_text() for name, path in generated.items()
              if selected[name]["kind"] == "generated"}
+    updated_at = saved["updated_at"] if "updated_at" in saved else latest_mtime_ms(generated)
     preview = {name: skill_document(name, text, base[name]) for name, text in (draft or {}).items()
                if selected[name]["kind"] in ("builtin", "generated")}
     tracker = None if all(x["kind"] in ("project", "personal") for x in selected.values()) else (
         task_sources.proposal(panel, key, directory(panel, key)))
     return dict(taskLinks=tracker, templates=base, current=saved["current"], draft=draft, sources=selected,
-                preview=preview, files=files,
+                preview=preview, files=files, updatedAt=updated_at,
                 revision=digest([key, saved["version"], draft, selected, files, preview, tracker]),
                 rollback="previous" in saved, warning=warning)
 
@@ -233,8 +249,13 @@ def change_profile(panel, root, key, project, body, data):
         if not data["rollback"]:
             raise ValueError("Нет предыдущей версии.")
         new.update(current=saved["previous"], generated=saved.get("previous_generated", {}))
+        if "previous_updated_at" in saved:
+            new["updated_at"] = saved["previous_updated_at"]
+        else:
+            new["updated_at"] = latest_mtime_ms(generated_files(panel, key, new["generated"]))
     else:
-        new.update(previous=saved["current"], previous_generated=saved.get("generated", {}))
+        new.update(previous=saved["current"], previous_generated=saved.get("generated", {}),
+                   previous_updated_at=data["updatedAt"])
         if action == "generate":
             chosen = body.get("skills")
             if (not isinstance(chosen, list) or not 1 <= len(chosen) <= len(SKILLS)
@@ -250,6 +271,7 @@ def change_profile(panel, root, key, project, body, data):
                 raise ValueError("Нет доступных дополнений к встроенным скиллам.")
             new["current"] = dict(saved["current"] or {})
             new["current"].update({name: data["draft"][name] for name in allowed})
+        new["updated_at"] = time_ns() // 1_000_000
     try:
         with panel.db.conn as conn:
             conn.execute("INSERT OR REPLACE INTO settings(key,value) VALUES (?,?)",
@@ -288,7 +310,7 @@ def install(app, panel):
             project = request.query.get("project")
             if not project:
                 return web.json_response(dict(templates=templates(), current=None, draft=None,
-                                              revision="", rollback=False, warning=""))
+                                              revision="", rollback=False, warning="", updatedAt=None))
         try:
             root, key = await project_scope(panel, project)
         except ValueError as exc:

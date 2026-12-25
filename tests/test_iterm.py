@@ -239,3 +239,29 @@ def test_theme_and_legacy_routes_share_setting(theme_db):
     assert request("theme", "GET") == (200, {"theme": "auto", "size": 12})
     assert request("theme", "POST", {"theme": "default", "size": None}) == (200, {"theme": "default", "size": None})
     assert not asyncio.run(themes.launch_profile(theme_db))
+
+
+def test_prompt_receipt_only_matches_target_user_text(tmp_path, monkeypatch):
+    monkeypatch.setattr(sessions, "CODEX_HOME", tmp_path)
+    assert sessions.prompt_position(SID, "test") is None
+    with sqlite3.connect(tmp_path / "thread_history_1.sqlite") as db:
+        db.execute("CREATE TABLE thread_items(thread_id, rollout_ordinal, item_type, item_json)")
+        for ordinal, (sid, kind, text) in enumerate([
+            (SID, "userMessage", "test"), (SID, "agentMessage", "test"),
+            ("another", "userMessage", "test"), (SID, "userMessage", "test2"),
+        ]):
+            db.execute("INSERT INTO thread_items VALUES(?,?,?,?)",
+                       (sid, ordinal, kind, json.dumps({"content": [{"text": text}]})))
+    assert sessions.prompt_position(SID, "test") == 0
+    assert sessions.prompt_position(SID, "absent") == -1
+
+
+@pytest.mark.parametrize("position", [None, 7])
+def test_unconfirmed_prompt_never_repeats_enter(monkeypatch, position):
+    control = AsyncMock(return_value="target")
+    monkeypatch.setattr(iterm, "control", control)
+    monkeypatch.setattr(sessions, "prompt_position", lambda *_: position)
+    monkeypatch.setattr(asyncio, "sleep", AsyncMock())
+    with pytest.raises(TimeoutError):
+        asyncio.run(iterm.send_prompt({"sid": SID, "tab": "target"}, "test"))
+    control.assert_awaited_once_with("prompt", "target", "test", SID)

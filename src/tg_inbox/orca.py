@@ -9,13 +9,13 @@ import time
 from contextlib import closing
 from pathlib import Path
 
+from .instance import codex_options
 from .sessions import SESSION_RE
 
 log = logging.getLogger(__name__)
 
 CODEX_SESSION_MODEL = "gpt-6.3-astra"
 CODEX_SESSION_EFFORT = "medium"
-CODEX_COORDINATOR_MODELS = {"sol": "gpt-6.2-sol", "astra": "gpt-6.3-astra"}
 
 # Orca пишет сюда состояние агентов из хуков агентов, в том числе ID сессии для каждой вкладки
 HOOK_STATUS = Path.home() / "Library/Application Support/orca/agent-hooks/last-status.json"
@@ -263,7 +263,7 @@ class Orca:
                              prompt: str = "") -> dict:
         if not SESSION_RE.fullmatch(session_id):
             raise OrcaError("странный ID сессии")
-        args = [command, "resume", "--model", model,
+        args = [command, *codex_options(), "resume", "--model", model,
                 "-c", f'model_reasoning_effort="{effort}"', session_id]
         if prompt:
             args.append(prompt)
@@ -285,8 +285,9 @@ class Orca:
     async def start_agent(self, worktree_id: str, title: str, prompt: str, *,
                           effort: str = CODEX_SESSION_EFFORT, model: str = CODEX_SESSION_MODEL) -> dict:
         # Orca's bundled effort list can lag behind the local Codex catalog.
-        if effort not in ("low", "medium", "high", "xhigh", "max", "ultra"):
-            args = [self.codex_bin, "--model", model, "-c", f'model_reasoning_effort="{effort}"', prompt]
+        options = codex_options()
+        if options or effort not in ("low", "medium", "high", "xhigh", "max", "ultra"):
+            args = [self.codex_bin, *options, "--model", model, "-c", f'model_reasoning_effort="{effort}"', prompt]
             binding = await self.open_tab(worktree_id, title, shlex.join(args))
             binding["opened_at"] = time.time()
             return binding

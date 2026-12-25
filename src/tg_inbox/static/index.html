@@ -169,18 +169,18 @@
   .search kbd { position: absolute; right: 7px; pointer-events: none; }
   .search input:focus ~ kbd, .search input:not(:placeholder-shown) ~ kbd { display: none; }
   #auto-help-btn { flex: none; font-weight: 600; }
-  #hub-btn, #adopt-btn, #agent-terminal-box, #hub-desk-btn { flex: none; }
+  #hub-btn, #adopt-btn, #agent-terminal-box { flex: none; }
   #agent-terminal { padding: 3px 21px 3px 7px; font-size: .86rem; }
   #adopt-box { margin-bottom: 8px; }
   #adopt-box ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; overflow-wrap: anywhere; }
 
   /* до 560 px: только значки, без подписей */
   @media (max-width: 559px) {
-    .bname, #h-bot .lbl, #h-bot b, #theme-btn .t, #hub-btn .t, #adopt-btn .t, #hub-desk-btn .t { display: none; }
+    .bname, #h-bot .lbl, #h-bot b, #theme-btn .t, #hub-btn .t, #adopt-btn .t { display: none; }
     /* от чипа остаётся одна чистая точка: без рамки и ореола, иначе выходят кружки в кружке */
     #h-bot { border: 0; padding: 0 4px; }
     #h-bot .dot { width: 9px; height: 9px; box-shadow: none; }
-    #theme-btn, #hub-btn, #adopt-btn, #hub-desk-btn, #open-window-btn { width: 30px; height: 30px; padding: 0; justify-content: center; }
+    #theme-btn, #hub-btn, #adopt-btn, #open-window-btn { width: 30px; height: 30px; padding: 0; justify-content: center; }
     .tabs button { padding: 0 8px; }
     .sel.chipish { flex: 0 1 40%; }
     .sel.chipish select { width: 100%; max-width: none; }
@@ -199,14 +199,14 @@
   }
   /* на средней ширине подписи новых кнопок не влезают в строку шапки */
   @media (min-width: 1320px) and (max-width: 1599px) {
-    #hub-btn .t, #adopt-btn .t, #hub-desk-btn .t, #theme-btn .t { display: none; }
-    #hub-btn, #adopt-btn, #hub-desk-btn, #theme-btn { width: 30px; height: 30px; padding: 0; justify-content: center; }
+    #hub-btn .t, #adopt-btn .t, #theme-btn .t { display: none; }
+    #hub-btn, #adopt-btn, #theme-btn { width: 30px; height: 30px; padding: 0; justify-content: center; }
   }
   @media (min-width: 1320px) {
     .search { order: 4; flex: 0 1 340px; }
     .sp { order: 6; }
     #h-bot { order: 7; }
-    #hub-desk-btn, #open-window-btn, #auto-help-btn, #theme-btn { order: 9; }
+    #open-window-btn, #auto-help-btn, #theme-btn { order: 9; }
   }
 
   /* --- раскладка --- */
@@ -611,7 +611,6 @@ const Look = (() => {
       </nav>
       <span class="sp"></span>
       <span class="chip st meta" id="h-bot" title="Состояние Telegram-бота" hidden><i class="dot"></i><span class="lbl">Telegram-бот</span> <b>…</b></span>
-      <button type="button" id="hub-desk-btn" aria-label="Открыть Hub Desk" title="Открыть Hub Desk" hidden><span data-icon="ext"></span><span class="t">Hub Desk</span></button>
       <button type="button" class="icon" id="open-window-btn" aria-label="Открыть TaskBot в отдельном окне" title="Открыть TaskBot в отдельном окне"><span data-icon="ext"></span></button>
       <button type="button" id="tik-start" aria-label="Знакомство с TaskBot" title="Тик · Знакомство с TaskBot" disabled><img src="/onboarding/tik.png" alt=""></button>
       <button type="button" id="auto-help-btn" aria-label="Автоматизация TaskBot" title="Автоматизация TaskBot · справка и настройки" aria-haspopup="dialog">Auto</button>
@@ -815,7 +814,7 @@ const linkify = (text) => text.split(/(https?:\/\/(?:[^\s()]|\([^\s()]*\))+(?<![
 const fmtDate = (ts) => ts ? new Date(ts * 1000).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) : '';
 
 const FILTERS = ['open', 'closed', 'all'];
-let state = { tasks: [], projects: [], worktrees: {}, quick_links: [], telegram_link: null, prs: [], bot: {}, hub_desk: false, hub_choices: {} };
+let state = { tasks: [], projects: [], worktrees: {}, quick_links: [], telegram_link: null, prs: [], bot: {} };
 let tab = 'open';
 try { const s = localStorage.getItem('tab'); if (FILTERS.includes(s)) tab = s; } catch {}
 const terminalKey = 'taskbot.terminal';
@@ -910,40 +909,22 @@ function confirmDialog({ title, text = '', ok, danger = false }) {
 }
 
 const pendingAuto = new Set();
-const pendingHub = new Set();
-let hubRequest = 0;
-let lastHubResponse = 0;
 let autoEpoch = 0;
 
 function taskFormsOpen() {
   return editing !== null || linking !== null || !$('links-edit').hidden;
 }
 
-function applyHubState(request, payload) {
-  if (request < lastHubResponse) return;
-  lastHubResponse = request;
-  const connected = payload.hub_desk === true;
-  const choices = connected ? (payload.hub_choices ?? {}) : {};
-  if (connected === state.hub_desk && JSON.stringify(choices) === JSON.stringify(state.hub_choices)) return;
-  state.hub_desk = connected;
-  state.hub_choices = choices;
-  for (const task of state.tasks) updateTaskHubButton(task);
-  renderStatus();
-}
-
 async function refresh(quiet = false) {
   if (taskFormsOpen()) return;
-  const epoch = terminalEpoch, hubRead = ++hubRequest;
+  const epoch = terminalEpoch;
   try {
     const wasOnline = online;
     const autoReadEpoch = autoEpoch;
     const noticeEpoch = notificationEpoch;
     const next = await api(terminalPath('/api/state'));
     if (epoch !== terminalEpoch) return;
-    applyHubState(hubRead, next);
     if (autoReadEpoch !== autoEpoch || taskFormsOpen()) return;
-    next.hub_desk = state.hub_desk;
-    next.hub_choices = state.hub_choices;
     if (noticeEpoch !== notificationEpoch) {
       next.notifications = state.notifications;
       next.channels = state.channels;
@@ -959,8 +940,6 @@ async function refresh(quiet = false) {
   } catch (e) {
     if (epoch !== terminalEpoch) return;
     online = false;
-    applyHubState(hubRead, {});
-    for (const task of state.tasks) updateTaskHubButton(task);
     if (!loaded) renderLoadError();
     renderStatus();
   }
@@ -982,7 +961,6 @@ function render() {
 
 // Чип бота в шапке: и «выключен», и «нет связи» видны, даже когда боковая колонка ушла вниз
 function renderStatus() {
-  $('hub-desk-btn').hidden = window.hubDesk === true || !online || state.hub_desk !== true;
   const chip = $('h-bot'), on = !!state.bot.running;
   chip.hidden = false;
   chip.className = 'chip st meta ' + (!online ? 'bad' : on ? 'ok' : '');
@@ -1384,8 +1362,8 @@ function renderTasks() {
   if (editing !== null && !list.some((t) => t.id === editing)) editing = null;
   if (linking !== null && !list.some((t) => t.id === linking.id)) linking = null;
   const box = $('tasks');
-  const focusedSwitch = document.activeElement?.closest('.task-switch');
-  const focusedTask = focusedSwitch?.closest('.task')?.dataset.id;
+  const focusedAuto = document.activeElement?.closest('.task-auto');
+  const focusedTask = focusedAuto?.closest('.task')?.dataset.id;
   box.replaceChildren();
   if (!list.length) {
     box.append(el('li', { className: 'empty' }, icon(q ? 'search' : 'check-circle', 'big'),
@@ -1394,8 +1372,7 @@ function renderTasks() {
   }
   list.forEach((t, i) => box.append(t.id === editing ? editView(t) : taskView(t, i)));
   if (focusedTask) {
-    const selector = focusedSwitch.classList.contains('task-hub') ? '.task-hub' : '.task-auto';
-    box.querySelector(`.task[data-id="${focusedTask}"] ${selector}`)?.focus();
+    box.querySelector(`.task[data-id="${focusedTask}"] .task-auto`)?.focus();
   }
   fitDetails();
 }
@@ -1515,71 +1492,12 @@ function taskView(t, i) {
       icon(closed ? 'undo' : 'check'), closed ? 'Вернуть' : 'Сделал'));
   const li = el('li', { className: 'task' + (closed ? ' closed ' + t.status : ''), 'data-id': t.id },
     el('div', { className: 'main' }, head, acts, t.worktree ? el('div', { className: 'tree mono', textContent: treeName(t.worktree), title: `Рабочая копия: ${t.worktree}` }) : null, images, details, more, related, artifacts, linking && linking.id === t.id ? linkerView(t) : null),
-    el('div', { className: 'agent-actions' }, agentButton(t), taskAutoButton(t), taskHubButton(t)));
+    el('div', { className: 'agent-actions' }, agentButton(t), taskAutoButton(t)));
   li.style.setProperty('--i', Math.min(i, 10));
   return li;
 }
 
 const treeName = (path) => path.split('/').pop();
-
-function taskHubChoice(task) {
-  const choice = state.hub_choices[task.id];
-  return online && state.hub_desk === true && task.status === 'open' && typeof choice === 'boolean'
-    ? choice : undefined;
-}
-
-function taskHubButton(task) {
-  const enabled = taskHubChoice(task);
-  if (enabled === undefined) return null;
-  const button = el('button', {
-    type: 'button', className: 'task-switch task-hub', role: 'switch',
-    'aria-label': `Доступ к Hub для задачи №${task.id}`,
-    title: 'Подключить задачу к Hub Desk',
-    onclick: () => saveTaskHub(task.id),
-  }, 'Hub', el('span', { className: 'track', 'aria-hidden': 'true' }));
-  renderTaskHubButton(button, task.id, enabled);
-  return button;
-}
-
-function renderTaskHubButton(button, id, enabled) {
-  const saving = pendingHub.has(id);
-  button.setAttribute('aria-checked', String(enabled));
-  button.setAttribute('aria-busy', String(saving));
-  button.setAttribute('aria-disabled', String(saving));
-}
-
-function updateTaskHubButton(task) {
-  const actions = document.querySelector(`.task[data-id="${task.id}"] .agent-actions`);
-  if (!actions) return;
-  const button = actions.querySelector('.task-hub');
-  const enabled = taskHubChoice(task);
-  if (enabled === undefined) button?.remove();
-  else if (button) renderTaskHubButton(button, task.id, enabled);
-  else actions.append(taskHubButton(task));
-}
-
-async function saveTaskHub(id) {
-  const task = state.tasks.find(item => item.id === id);
-  if (!task || pendingHub.has(id)) return;
-  const enabled = taskHubChoice(task);
-  if (enabled === undefined) return;
-  pendingHub.add(id);
-  updateTaskHubButton(task);
-  try {
-    const result = await api(`/api/tasks/${id}/hub`, {
-      enabled: !enabled, project: task.project, session_id: task.session_id ?? null,
-    });
-    if (result.ok !== true) throw new Error('Панель не подтвердила настройку Hub.');
-  } catch (error) {
-    toast(error.message, 'bad');
-  } finally {
-    lastHubResponse = ++hubRequest;
-    await refreshAgents();
-    pendingHub.delete(id);
-    const current = state.tasks.find(item => item.id === id);
-    if (current) updateTaskHubButton(current);
-  }
-}
 
 function taskAutoButton(task) {
   const saving = pendingAuto.has(task.id);
@@ -1684,7 +1602,6 @@ function markHere(t) {
 
 async function openAgent(t, forceNew = false) {
   if (pendingAuto.has(t.id)) return toast('Сохраняю настройку Auto. Открой агента через секунду.');
-  if (pendingHub.has(t.id)) return toast('Сохраняю настройку Hub. Открой агента через секунду.');
   const terminal = agentTerminal, epoch = terminalEpoch;
   const terminalName = terminalNames[terminal];
   const alive = t.agent && t.agent.alive;
@@ -1719,17 +1636,14 @@ async function openAgent(t, forceNew = false) {
 // а перерисовываем только изменившиеся кнопки
 async function refreshAgents() {
   if (!loaded || !online || document.hidden) return;
-  const epoch = hereEpoch, selected = terminalEpoch, hubRead = ++hubRequest;
+  const epoch = hereEpoch, selected = terminalEpoch;
   let data;
   try {
     data = await api(terminalPath('/api/agents'));
   } catch {
-    if (selected === terminalEpoch) applyHubState(hubRead, {});
     return;
   }
-  if (selected !== terminalEpoch) return;
-  applyHubState(hubRead, data);
-  if (epoch !== hereEpoch || taskFormsOpen()) return;
+  if (selected !== terminalEpoch || epoch !== hereEpoch || taskFormsOpen()) return;
   const { agents, hubs } = data;
   if (JSON.stringify(hubs) !== JSON.stringify(state.hubs)) { state.hubs = hubs; renderHub(); }
   for (const t of state.tasks) {
@@ -2299,19 +2213,6 @@ $('search').oninput = () => { if (loaded) renderTasks(); };
 let fitQueued = false; // сменилась ширина панели — строк стало больше или меньше
 addEventListener('resize', () => { if (!fitQueued) { fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fitDetails(); }); } });
 $('open-window-btn').onclick = () => window.open(location.href, '_blank', 'popup,noopener,width=960,height=780');
-$('hub-desk-btn').onclick = async (event) => {
-  const button = event.currentTarget;
-  if (button.hidden || button.disabled) return;
-  button.disabled = true;
-  try {
-    await api('/api/hub-desk/open', {});
-  } catch (error) {
-    toast(error.message, 'bad');
-    refresh(true);
-  } finally {
-    button.disabled = false;
-  }
-};
 $('hub-btn').onclick = openHub;
 $('adopt-btn').onclick = adoptClick;
 // Некоторые версии плагина добавляют объекты только после разбора страницы.

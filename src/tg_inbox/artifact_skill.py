@@ -48,7 +48,7 @@ async def deliver(panel, task, terminal):
         if entry.get("sid") != sid or not entry.get("tab"):
             raise ValueError("Открой эту сессию через «Агент» в iTerm2 и повтори.")
         if not await iterm.send_prompt(entry, prompt(task)):
-            raise ValueError("Не удалось подтвердить чат в iTerm2. Открой его и напиши «Создай артефакт».")
+            raise ValueError("Не удалось подтвердить чат в iTerm2. Проверь вкладку задачи перед повтором.")
         return
     term = await panel.orca.session_terminal(sid)
     if not term or not orca.is_codex(term) or panel.orca.terminal_session(term) != sid:
@@ -158,6 +158,8 @@ def install(app, panel):
                 return error(str(exc))
             except (OSError, RuntimeError, TimeoutError):
                 pending[task_id] = (sid, time.monotonic())
+                if body["terminal"] == "iterm":
+                    return error("Проверь чат задачи. Если запрос остался в поле ввода, нажми Enter один раз.", 502)
                 return error("Доставка не подтверждена. Проверь чат перед повтором.", 502)
             finally:
                 running.discard(task_id)

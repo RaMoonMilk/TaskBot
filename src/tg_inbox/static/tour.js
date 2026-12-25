@@ -59,7 +59,7 @@
   const notice = document.querySelector('.notice-settings');
   const nameOfTerminal = () => byId('agent-terminal').selectedOptions[0]?.textContent || 'терминале';
   let profile, index = 0, busy = false, anchor, autoChecked = false, openBefore, initialY;
-  let demo = '', skillTicket = 0;
+  let demo = '';
   const steps = [
     null, // Шаг 0 оставлен для совместимости с сохранённым прогрессом.
     ['project-box', 'Выбери проект', 'Привет, я Тик! Выбери проект на верхней панели или укажи папку, в которой будет работать Codex.'],
@@ -70,7 +70,7 @@
     ['tik-lesson', 'Как запустить агента', '', 'Дальше →'],
     ['pings', 'Как поставить пинг', 'Пинг удобнее поставить прямо в чате агента. Если PR уже обсуждали, напиши «Сообщи, когда этот PR смержат». Можно и через TaskBot AI — добавь к просьбе ссылку на PR. Пинг появится в разделе «Активные пинги».'],
     ['chat-form', 'Можно начинать!', 'Проверь проект и напиши первую задачу в TaskBot AI. Если что-то забыл, нажми на меня вверху и выбери «Режим подсказок». Наведи курсор на кнопку, и я объясню, что она делает.', 'В чат →'],
-    ['project-box', 'Настроим скиллы проекта?', 'Codex изучит правила и тесты проекта. Затем в Auto можно сравнить версии и выбрать, какие скиллы создать. TaskBot сохранит их на этом компьютере вне репозитория.'],
+    ['project-box', 'Адаптация скиллов под проект', 'В Auto пять кастомных скиллов TaskBot. Codex адаптирует их под правила и тесты проекта. Ты выбираешь, что сохранить. Скиллы проекта и личные инструкции остаются в приоритете.'],
     ['auto-help-btn', 'Модели Codex', 'Выбери модель и уровень мышления для основной сессии и отдельно для сабагентов.'],
     ['tik-lesson', 'Как создать артефакт', 'В рабочей карточке нажми «Создать артефакт». Запрос уйдёт в чат агента этой задачи. Агент соберёт описание, решения и результаты проверок на одной странице. Ссылка на неё сохранится в этой же карточке под описанием.'],
   ];
@@ -168,6 +168,7 @@
       if (module === 'automation') status.textContent += status.closest('#tik-extra')
         ? ' Когда Codex закончит, нажми «Проверить черновик и версии».'
         : ' Когда Codex подготовит черновик, нажми «Перечитать черновик».';
+      return true;
     } catch (error) {
       status.textContent = error.message || 'Не удалось открыть сессию настройки.';
     } finally {
@@ -236,6 +237,7 @@
         <button type="button" class="primary" id="auto-profile-setup" title="Открыть в Codex настройку скиллов выбранного проекта" hidden>Адаптировать скиллы под проект</button>
       </div>
       <p id="auto-profile-project"></p>
+      <p id="auto-profile-updated" role="status" hidden></p>
       <p id="auto-profile-setup-status" role="status"></p>
       <div id="auto-profile-sources" hidden>
         <p>Выбор источников в основной папке проекта</p>
@@ -243,7 +245,7 @@
         <p class="auto-profile-source-note">Auto сначала ищет скилл в рабочей копии задачи и основной папке проекта, затем проверяет личный скилл, файл, созданный TaskBot, и встроенную инструкцию.</p>
       </div>
       <div id="auto-profile-controls" hidden>
-        <p id="auto-profile-instructions">Codex подготовит черновик. По нему TaskBot соберёт полные файлы SKILL.md и сохранит выбранные файлы в локальных данных Auto вне репозитория. Повтори настройку с Codex, чтобы обновить их.</p>
+        <p id="auto-profile-instructions">Codex адаптирует пять собственных скиллов TaskBot под проект. Выбранные версии сохраняются на этом Mac вне репозитория.</p>
         <div class="auto-profile-actions">
           <button type="button" id="auto-profile-reload">Перечитать черновик</button>
         </div>
@@ -253,7 +255,7 @@
       <p id="auto-profile-selection" hidden>Отметь скиллы, которые хочешь создать или обновить. Раскрой каждый скилл, чтобы прочитать полный текст обеих версий.</p>
       <div id="auto-profile-comparison"></div>
       <div class="auto-profile-actions" id="auto-profile-save" hidden>
-        <button type="button" id="auto-profile-generate" class="primary" hidden>Создать скиллы для Auto</button>
+        <button type="button" id="auto-profile-generate" class="primary" hidden>Сохранить и подключить скиллы</button>
         <button type="button" id="auto-profile-apply" hidden>Применить дополнения ко всем встроенным</button>
         <button type="button" id="auto-profile-rollback" hidden>Вернуть предыдущую версию</button>
       </div>
@@ -393,11 +395,30 @@
     }
   }
 
+  function skillUpdate(data) {
+    if (!data?.updatedAt) return '';
+    const date = new Date(data.updatedAt);
+    const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
+    const unit = minutes < 60 ? 'minute' : minutes < 1440 ? 'hour' : 'day';
+    const ago = minutes ? new Intl.RelativeTimeFormat('ru').format(-Math.floor(minutes /
+      (unit === 'day' ? 1440 : unit === 'hour' ? 60 : 1)), unit) : 'только что';
+    return 'Скиллы Auto обновлены ' + ago + ' · ' + date.toLocaleString('ru-RU', {
+      day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'
+    });
+  }
+
   function renderProfile() {
     const available = availableProfileSkills();
     const allProtected = protectedProfile();
     profileReload.disabled = profileBusy;
-    profileSetup.hidden = !profileProject || allProtected;
+    const updated = byId('auto-profile-updated');
+    updated.textContent = skillUpdate(profileData);
+    updated.hidden = !updated.textContent;
+    const existing = Boolean(profileData?.updatedAt || Object.keys(profileData?.files || {}).length);
+    profileSetup.textContent = existing ? 'Обновить скиллы проекта' : 'Адаптировать скиллы под проект';
+    profileGenerate.textContent = existing ? 'Применить обновления' : 'Сохранить и подключить скиллы';
+    profileSetup.hidden = !profileProject || !profileData || allProtected || Boolean(available.length);
+    profileReload.hidden = Boolean(existing && !available.length && !profileData?.warning && !byId('auto-profile-setup-status').textContent);
     byId('auto-profile-instructions').hidden = allProtected;
     byId('auto-profile-selection').hidden = !available.length;
     profileGenerate.hidden = !available.length;
@@ -492,16 +513,21 @@
       profileData = action
         ? await window.taskbotAutoProfileRequest(project, action === 'generate' ? {action, revision, skills} : {action, revision})
         : await window.taskbotAutoProfileRequest(project);
+      if (profileData.draft) byId('auto-profile-setup-status').textContent = '';
       if (!linksAction) profileSelection = new Set(availableProfileSkills());
       if (action === 'apply-links') taskLinksStatus.textContent = 'Режим открытия задачи обновлён.';
       else if (action === 'rollback-links') taskLinksStatus.textContent = 'Предыдущий режим восстановлен.';
-      else if (action === 'generate') profileStatus.textContent = 'Файлы SKILL.md сохранены. Auto учтёт их при следующем запуске Codex, если у скилла нет более приоритетного источника.';
+      else if (action === 'generate') {
+        const count = skillNames.filter(name => profileData.sources?.[name]?.kind === 'generated').length;
+        profileStatus.textContent = 'Подключено скиллов TaskBot — ' + count + ' из ' + skillNames.length + '. Auto учтёт их при следующем запуске или восстановлении сессии.';
+        byId('auto-profile-setup-status').textContent = '';
+      }
       else if (action === 'apply') profileStatus.textContent = 'Встроенные дополнения обновлены.';
       else if (action === 'rollback') profileStatus.textContent = 'Предыдущая версия восстановлена.';
       else if (!project) profileStatus.textContent = '';
       else if (protectedProfile()) profileStatus.textContent = 'Все инструкции Auto уже предоставлены скиллами проекта или личными скиллами. Создавать файлы не требуется.';
       else if (profileData.draft) profileStatus.textContent = 'Черновик готов. Раскрой скиллы, чтобы сравнить версии.';
-      else if (Object.keys(profileData.files || {}).length) profileStatus.textContent = 'Здесь показаны действующие файлы SKILL.md. Чтобы обновить их, подготовь новый черновик с Codex.';
+      else if (Object.keys(profileData.files || {}).length) profileStatus.textContent = 'Сохранённые скиллы подключены к Auto. Ниже можно прочитать действующие версии.';
       else if (profileData.current) profileStatus.textContent = 'Действующие дополнения. Черновика пока нет.';
       else profileStatus.textContent = 'Используются указанные выше источники. Черновика пока нет.';
     } catch (error) {
@@ -516,7 +542,10 @@
   }
 
   profileSetup.onclick = () => {
-    if (profileProject && profileProject === selectedProject()) void launchSetup('automation', byId('auto-profile-setup-status'));
+    if (profileProject && profileProject === selectedProject()) {
+      profileReload.hidden = false;
+      void launchSetup('automation', byId('auto-profile-setup-status'));
+    }
   };
   profileReload.onclick = () => void requestProfile();
   profileGenerate.onclick = () => void requestProfile('generate');
@@ -697,6 +726,7 @@
     byId('auto-profile-project').textContent = profileProject || 'Выбери проект в верхней панели, чтобы настроить его скиллы.';
     byId('auto-profile-controls').hidden = !profileProject;
     byId('auto-profile-setup-status').textContent = '';
+    byId('auto-profile-updated').hidden = true;
     autoHelp.showModal();
     byId('auto-help-title').focus();
     generalModels = false;
@@ -751,23 +781,6 @@
     field.autocomplete = 'off';
     extra.append(field);
     return field;
-  }
-  async function skills() {
-    const ticket = ++skillTicket;
-    const project = byId('project').value;
-    if (!project) return note('Выбери один проект, чтобы проверить его инструкции.');
-    const msg = note('Ищу инструкции проекта…');
-    try {
-      const res = await fetch('/api/onboarding/workspace?project='+encodeURIComponent(project));
-      if (!res.ok) throw Error();
-      const data = await res.json();
-      if (ticket !== skillTicket) return;
-      const hints = [data.rules && 'AGENTS.md', ...data.skills.slice(0, 2)].filter(Boolean);
-      if (data.skills.length > 2) hints.push('ещё '+(data.skills.length-2));
-      msg.textContent = !data.available ? 'Рабочая папка пока недоступна.' : hints.length ?
-        'В проекте есть ' + hints.join(', ') + '. Codex подберёт нужные инструкции по задаче.' :
-        'Локальных скиллов и AGENTS.md нет. Можно работать и без них.';
-    } catch { msg.textContent = 'Не удалось проверить папку проекта.'; }
   }
   async function folderRequest(body) {
     const response = await fetch('/api/onboarding/folder', {
@@ -901,7 +914,8 @@
     extra.append(button);
     button.onclick = () => openFolder(field.value === projectSelect.dataset.path ? '' : field.value);
   }
-  function skillControls() {
+  const startedSkills = new Set();
+  function skillControls(autoStart = false) {
     const name = selectedProject();
     if (!name) {
       note('Выбери один проект вверху. Можно вернуться к настройке позже через Тика.');
@@ -919,32 +933,66 @@
     compare.id = 'tik-skills-compare';
     compare.textContent = 'Проверить черновик и версии';
     extra.append(launch, compare);
-    const status = note('Сначала используются скиллы проекта, затем личные. Остальные можно обновить позже через Auto → «Адаптировать скиллы под проект» или Тик → «Скиллы проекта».');
+    launch.hidden = compare.hidden = true;
+    const status = note('Проверяю скиллы проекта…');
     status.setAttribute('role', 'status');
-    launch.onclick = () => {
-      if (name !== selectedProject()) return show(SKILLS);
-      void launchSetup('automation', status);
-    };
-    compare.onclick = () => void window.openAutoHelp();
-    void window.taskbotAutoProfileRequest(name).then(data => {
-      if (!launch.isConnected || name !== selectedProject()) return;
-      if (protectedProfile(data)) {
-        launch.hidden = true;
-        compare.textContent = 'Посмотреть источники';
-        byId('tik-copy').textContent = 'Все пять скиллов уже есть в проекте или назначены тобой. Auto продолжит использовать их.';
-        status.textContent = 'Ничего создавать не нужно.';
-      } else {
-        if (data.taskLinks) {
-          byId('tik-copy').textContent = 'Codex изучит проект и подготовит черновик. В Auto сравни версии и выбери, какие скиллы сохранить. Открытие ссылок на задачи настраивается отдельно.';
-        }
-        if (data.draft || data.taskLinks?.draft) {
-          status.textContent = 'Черновик готов. Нажми «Проверить черновик и версии».';
-        }
+    const visible = () => launch.isConnected && !tour.hidden && index === SKILLS && name === selectedProject();
+    let timer;
+    async function startDraft() {
+      if (!visible() || setupBusy) return;
+      clearTimeout(timer);
+      startedSkills.add(name);
+      launch.hidden = true;
+      const ok = await launchSetup('automation', status);
+      if (!visible()) return;
+      launch.hidden = false;
+      if (!ok) {
+        startedSkills.delete(name);
+        launch.textContent = 'Повторить запуск';
+        return;
       }
-    }).catch(() => { /* Настройка покажет ошибку доступа к проекту при запуске. */ });
+      launch.textContent = 'Открыть сессию Codex';
+      status.textContent = 'Codex готовит черновик. Можешь продолжить знакомство и вернуться в Auto позже.';
+      timer = setTimeout(() => check(false, 100), 3000);
+    }
+    async function check(begin, polls = 0) {
+      if (!visible()) return;
+      try {
+        const data = await window.taskbotAutoProfileRequest(name);
+        if (!visible()) return;
+        compare.hidden = false;
+        if (protectedProfile(data)) {
+          launch.hidden = true;
+          compare.textContent = 'Посмотреть источники';
+          status.textContent = 'Все пять скиллов уже есть в проекте или назначены тобой. Ничего создавать не нужно.';
+        } else if (data.draft) {
+          startedSkills.add(name);
+          launch.hidden = true;
+          compare.className = 'primary';
+          compare.textContent = 'Сравнить и сохранить скиллы';
+          status.textContent = 'Черновик готов. ' + (skillUpdate(data) || 'Изменения ещё не применены.');
+        } else if (polls && !data.warning) {
+          timer = setTimeout(() => check(false, polls - 1), 3000);
+        } else if (begin && !startedSkills.has(name) && !data.warning && !setupBusy) {
+          await startDraft();
+        } else {
+          launch.hidden = false;
+          launch.textContent = data.updatedAt ? 'Обновить скиллы проекта' : 'Адаптировать скиллы под проект';
+          status.textContent = data.warning || skillUpdate(data) || 'Черновика пока нет. Проверить его можно и позже в Auto.';
+        }
+      } catch (error) {
+        if (visible()) status.textContent = error.message || 'Не удалось проверить скиллы. Повтори настройку через Auto.';
+      }
+      if (visible()) layout();
+    }
+    launch.onclick = () => void startDraft();
+    compare.onclick = () => void window.openAutoHelp();
+    void check(autoStart);
     syncSetup();
-    void skills();
   }
+  autoHelp.addEventListener('close', () => {
+    if (!tour.hidden && index === SKILLS) show(SKILLS);
+  });
   byId('project').addEventListener('change', () => {
     if (!tour.hidden && index === SKILLS) show(SKILLS);
     const field = byId('tik-path');
@@ -980,9 +1028,8 @@
       row('Модели', 'Проверь в Auto');
     }
   }
-  function show(step) {
+  function show(step, autoStart = false) {
     index = step;
-    skillTicket++;
     const [id, title, copy, next] = steps[index];
     endHints();
     tour.hidden = false;
@@ -1045,8 +1092,9 @@
       autoWhy.textContent = 'Как работает Auto';
       autoWhy.onclick = () => void window.openAutoHelp();
       extra.append(autoWhy);
+      if (selectedProject()) note('На следующем шаге Codex начнёт адаптацию скиллов TaskBot. Сохранить их можно после проверки.');
     }
-    if (index === SKILLS) skillControls();
+    if (index === SKILLS) skillControls(autoStart);
     if (index === 4) {
       note('Настройки каналов сохраняются сразу.');
       telegramGuide();
@@ -1111,7 +1159,7 @@
         }
       }
       profile = await api(patch);
-      if (status === 'active') return show(step);
+      if (status === 'active') return show(step, index === 3 && step === SKILLS);
       localTour(false);
       tour.hidden = true;
       tour.classList.remove('moving');
@@ -1165,7 +1213,6 @@
     'project-box': ['Проект','Выбирает задачи проекта и рабочую папку для новых сессий Codex.'],
     'agent-terminal-box': ['Где запускать агента','Выбери Orca или iTerm2 для кнопки «Агент». Уже открытые сессии останутся на месте.'],
     'hub-btn': ['Оркестратор','Открывает сессию, которая координирует работу над выбранным проектом.'],
-    'hub-desk-btn': ['Hub Desk','Открывает отдельную панель управления агентами.'],
     'adopt-btn': ['Открытые сессии','Показывает, какие сессии Codex можно добавить в TaskBot. Сначала можно проверить список.'],
     'chat-input': ['TaskBot AI','Здесь удобно ставить задачи. Опиши, что уже готово и что осталось сделать. Добавь ссылку на PR или вставь скриншот через ⌘V.'],
     'chat-example': ['Пример, как ставить задачи','Показывает, как передать агенту контекст ревью, ссылку на задачу и критерий проверки. Твой черновик останется в поле ввода.'],
@@ -1197,7 +1244,6 @@
     ['.agent.on','Вернуться к агенту','Переключает на уже открытую сессию этой задачи. Заново запускать её не нужно.'],
     ['.agent','Запустить агента','Открывает Codex с описанием задачи или продолжает её предыдущую сессию в выбранном терминале.'],
     ['.task-auto','Auto для задачи','При запуске или восстановлении Codex добавляет рабочие инструкции и скиллы. Открытая сессия продолжит работу как раньше.'],
-    ['.task-hub','Hub для задачи','Подключает эту задачу к Hub Desk или отключает её от него.'],
     ['.closed .doneb','Вернуть','Снова делает задачу открытой. Она появится во вкладке «Открытые».'],
     ['.doneb','Сделал','После подтверждения переносит задачу в закрытые с отметкой о выполнении.'],
     ['.secs button','Убрать задачу','Переносит задачу в закрытые без отметки о выполнении. Там её можно вернуть.'],

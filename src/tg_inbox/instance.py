@@ -25,3 +25,19 @@ SUPPORT = Path.home() / "Library/Application Support" / ("TaskBot" + SUFFIX)
 LOG_DIR = Path.home() / "Library/Logs" / ("TaskBot" + SUFFIX)
 WEB = "local.taskbot.web" + SUFFIX
 BOT = "local.taskbot.bot" + SUFFIX
+
+
+def codex_options():
+    """Keep local tool exclusions independent of global Codex settings."""
+    if not INSTANCE:
+        return []
+    args = []
+    paths = (Path.home() / ".config/taskbot/disabled-mcp.txt", SUPPORT / "disabled-mcp.txt")
+    names = {line.strip() for path in paths if path.is_file() for line in path.read_text().splitlines()}
+    for name in sorted(names):
+        if not name:
+            continue
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+            raise ValueError("Проверь имя сервера в disabled-mcp.txt")
+        args.extend(["-c", f'mcp_servers.{name}={{enabled=false,command="/usr/bin/false"}}'])
+    return args

@@ -11,7 +11,7 @@ from contextlib import closing
 from pathlib import Path
 
 from . import iterm_graphite, sessions
-from .instance import SUFFIX
+from .instance import SUFFIX, codex_options
 
 SCRIPT = r"""
 on run argv
@@ -32,9 +32,14 @@ on run argv
                     else if op is "prompt" and sessionKey is target then
                         set device to tty of s
                         set expected to item 6 of argv
-                        set checkCmd to "/bin/ps -ww -t " & quoted form of device & " -o stat=,ucomm=,args= | /usr/bin/awk -v token=" & quoted form of expected & " '$1 ~ /[+]/ && $2 == \"codex\" {for (i=3;i<=NF;i++) if ($i==token) print 1}'"
-                        if (do shell script checkCmd) is "1" then
-                            tell s to write text terminalProfile
+                        set checkCmd to "/bin/ps -ww -t " & quoted form of device & " -o stat=,pid=,ucomm=,args= | /usr/bin/awk -v token=" & quoted form of expected & " '$1 ~ /[+]/ && $3 == \"codex\" {for (i=4;i<=NF;i++) if ($i==token) print $2}'"
+                        set targetPid to do shell script checkCmd
+                        if targetPid is not "" and targetPid does not contain linefeed then
+                            tell s to write text terminalProfile without newline
+                            delay 0.4
+                            if (id of s is not target) or (tty of s is not device) then return ""
+                            if (do shell script checkCmd) is not targetPid then return ""
+                            tell s to write text (ASCII character 13) without newline
                             return sessionKey
                         end if
                         return ""
@@ -146,7 +151,17 @@ async def send_prompt(entry, prompt):
     expected = entry.get("launch_marker") or entry["sid"]
     if any(c in prompt for c in ("\n", "\r", "\x1b")):
         return False
-    return await control("prompt", entry["tab"], prompt, expected) == entry["tab"]
+    sid = entry["sid"]
+    before = await asyncio.to_thread(sessions.prompt_position, sid, prompt)
+    if await control("prompt", entry["tab"], prompt, expected) != entry["tab"]:
+        return False
+    if before is not None:
+        for _ in range(20):
+            await asyncio.sleep(.2)
+            after = await asyncio.to_thread(sessions.prompt_position, sid, prompt)
+            if after is not None and after > before:
+                return True
+    raise TimeoutError("Codex не подтвердил запрос")
 
 
 async def snapshot(db):
@@ -182,7 +197,7 @@ def local_path(task):
 async def launch(db, task, cwd, binary, prompt, sid, model, effort):
     entry = {"project": task["project"], "worktree": task["worktree"], "cwd": str(cwd), "sid": sid,
              "task_sid": task["session_id"]}
-    args = [binary]
+    args = [binary, *codex_options()]
     if sid:
         if not sessions.codex_thread(sid):
             raise ValueError("Сессия Codex не найдена. Проверь ID в карточке задачи.")

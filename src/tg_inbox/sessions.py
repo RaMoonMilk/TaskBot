@@ -112,3 +112,19 @@ def active_turn(sid: str) -> bool:
             return bool(row and row[0] == "inProgress")
     except sqlite3.Error:
         return False
+
+
+def prompt_position(sid: str, prompt: str) -> int | None:
+    """Return only the ordinal of this exact user message in the bound thread."""
+    if not SESSION_RE.fullmatch(sid):
+        return None
+    history = CODEX_HOME / "thread_history_1.sqlite"
+    try:
+        with closing(sqlite3.connect(history.as_uri() + "?mode=ro", uri=True, timeout=.1)) as conn:
+            return conn.execute(
+                "SELECT COALESCE(MAX(rollout_ordinal), -1) FROM thread_items "
+                "WHERE thread_id=? AND item_type='userMessage' "
+                "AND json_extract(item_json, '$.content[0].text')=?", (sid, prompt)
+            ).fetchone()[0]
+    except sqlite3.Error:
+        return None

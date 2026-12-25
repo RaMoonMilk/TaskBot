@@ -11,6 +11,8 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
+from .instance import codex_options
+
 INSTRUCTIONS = (
     "Ты голосовой оркестратор TaskBot. Отвечай кратко по-русски. "
     "Рабочие задачи и их сессии ищи через TaskBot и Orca; "
@@ -161,6 +163,7 @@ class VoiceNode:
                     # The only source is a thread.started from this database's own successful run.
                     session_id = str(uuid.UUID(session_id))
                     argv = [self.codex_bin, 'exec', 'resume', '--json', '--model', 'gpt-6.2-sol', '-c', 'model_reasoning_effort="medium"', session_id]
+                argv[1:1] = codex_options()
                 code, output, _ = self.runner(argv, INSTRUCTIONS + text.strip(), self.timeout, self._cancel, self.cwd)
                 if self._cancel.is_set():
                     raise InterruptedError('cancelled')

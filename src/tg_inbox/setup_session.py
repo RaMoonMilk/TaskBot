@@ -8,7 +8,7 @@ import tempfile
 
 from aiohttp import web
 from .config import read_local_env, telegram_credentials
-from .instance import INSTANCE
+from .instance import INSTANCE, codex_options
 
 from . import auto_models, auto_profile, iterm, iterm_graphite
 
@@ -118,7 +118,7 @@ async def launch(panel, topic, mode, active, project=None):
         mode = "terminal"
     cwd.mkdir(parents=True, exist_ok=True, mode=0o700)
     model, effort = auto_models.session(panel, project)
-    args = [binary, "--model", model, "-c", f'model_reasoning_effort="{effort}"', prompt(topic) + "\n" + auto_models.guidance(panel, project)]
+    args = [binary, *codex_options(), "--model", model, "-c", f'model_reasoning_effort="{effort}"', prompt(topic) + "\n" + auto_models.guidance(panel, project)]
     with tempfile.NamedTemporaryFile("w", prefix="taskbot-setup-", dir="/tmp", delete=False) as f:
         script = Path(f.name)
         f.write('set -e\ntrap \'/bin/rm -f -- "$0"\' EXIT\n')

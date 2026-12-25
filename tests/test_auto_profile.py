@@ -1,5 +1,7 @@
 import asyncio
+from contextlib import closing
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -14,6 +16,8 @@ from tg_inbox.web import Panel, guard
 
 
 def test_setup_preview_update_resume_and_rollback(tmp_path, monkeypatch):
+    clock = iter((1_780_000_000_123_456_789, 1_780_000_001_456_789_123))
+    monkeypatch.setattr(auto_profile, "time_ns", lambda: next(clock))
     panel = object.__new__(Panel)
     db = panel.db = DB(tmp_path / "tasks.db")
     panel.cfg = SimpleNamespace(data_dir=tmp_path, codex_bin="/usr/bin/true", card_url="")
@@ -64,7 +68,10 @@ def test_setup_preview_update_resume_and_rollback(tmp_path, monkeypatch):
             finally:
                 script.unlink(missing_ok=True)
             assert (await c.post(url, json={})).status == 403
-            assert set((await view())["templates"]) == set(auto_profile.SKILLS)
+            assert (await (await c.get(url)).json())["updatedAt"] is None
+            initial = await view()
+            assert set(initial["templates"]) == set(auto_profile.SKILLS)
+            assert initial["updatedAt"] is None
             path = folder / "draft.json"
             path.write_text('{"base":0,"skills":{}}')
             invalid = await view()
@@ -83,6 +90,16 @@ def test_setup_preview_update_resume_and_rollback(tmp_path, monkeypatch):
             write(0, "studio-v1")
             saved = await change(draft)
             assert saved["current"] == draft["draft"] and not saved["draft"]
+            assert saved["updatedAt"] == 1_780_000_000_123
+            (folder / "task-links.json").write_text(json.dumps({
+                "base": 0, "label": "Issues", "template": "https://example.org/issues/{number}",
+            }))
+            linked = await change(await view(), "apply-links")
+            assert linked["taskLinks"]["current"]["label"] == "Issues"
+            assert linked["updatedAt"] == saved["updatedAt"]
+            unlinked = await change(linked, "rollback-links")
+            assert unlinked["taskLinks"]["current"] is None
+            assert unlinked["updatedAt"] == saved["updatedAt"]
             assert "studio-v1" in await panel.task_prompt(db.get_task(task))
             assert "studio-v1" in await panel.auto_resume(db.get_task(task))
             assert "studio-v1" not in await panel.task_prompt(db.get_task(other))
@@ -91,9 +108,11 @@ def test_setup_preview_update_resume_and_rollback(tmp_path, monkeypatch):
             assert "TaskBot Auto" not in await panel.task_prompt(db.get_task(disabled))
             write(1, "studio-v2")
             updated = await change(await view())
+            assert updated["updatedAt"] == 1_780_000_001_456
             assert "studio-v2" in await panel.auto_resume(db.get_task(task))
             restored = await change(updated, "rollback")
             assert restored["current"] == saved["current"] and not restored["rollback"]
+            assert restored["updatedAt"] == saved["updatedAt"]
             paths["studio"] = paths["other"]
             assert not (await view())["current"]
             assert "studio-v1" not in await panel.task_prompt(db.get_task(task))
@@ -160,6 +179,8 @@ def test_skill_precedence_and_resume(tmp_path, monkeypatch):
 
 
 def test_generate_selected_files_protect_sources_and_restore(tmp_path, monkeypatch):
+    clock = iter((1_780_000_000_123_456_789, 1_780_000_001_456_789_123))
+    monkeypatch.setattr(auto_profile, "time_ns", lambda: next(clock))
     panel = object.__new__(Panel)
     panel.db = DB(tmp_path / "panel.db")
     panel.cfg = SimpleNamespace(data_dir=tmp_path / "instance")
@@ -216,6 +237,7 @@ def test_generate_selected_files_protect_sources_and_restore(tmp_path, monkeypat
                 await submit(state, invalid, 409)
             assert not auto_profile.generated_directory(panel, key).exists()
             saved = await submit(state, ["full-loop", "finish-task"])
+            assert saved["updatedAt"] == 1_780_000_000_123
             assert set(saved["files"]) == {"full-loop", "finish-task"}
             assert saved["sources"]["taskbot-ping"]["kind"] == "builtin"
             assert not (await view("other"))["files"]
@@ -229,11 +251,13 @@ def test_generate_selected_files_protect_sources_and_restore(tmp_path, monkeypat
             assert not await panel.auto_rules(panel.db.get_task(manual_id))
             assert "original-full-loop" == draft(1, "updated-")["current"]["full-loop"]
             updated = await submit(await view(), ["full-loop"])
+            assert updated["updatedAt"] == 1_780_000_001_456
             assert updated["files"]["finish-task"] == saved["files"]["finish-task"]
             assert "updated-full-loop" in updated["files"]["full-loop"]
             assert first.read_text() == saved["files"]["full-loop"]
             restored = await submit(updated, [], action="rollback")
             assert restored["files"] == saved["files"]
+            assert restored["updatedAt"] == saved["updatedAt"]
             assert str(first) in await panel.auto_rules(panel.db.get_task(task_id))
             assert protected.read_text() == "project-owned" and personal.read_text() == "original"
             for name in ("full-loop", "finish-task", "taskbot-ping"):
@@ -248,3 +272,41 @@ def test_generate_selected_files_protect_sources_and_restore(tmp_path, monkeypat
         asyncio.run(run())
     finally:
         panel.db.conn.close()
+
+
+def test_legacy_profile_timestamp_uses_valid_generated_files(tmp_path):
+    panel = SimpleNamespace(cfg=SimpleNamespace(data_dir=tmp_path), db=DB(":memory:"))
+    root = tmp_path / "studio"
+    root.mkdir()
+    key = auto_profile.digest(["studio", str(root)])
+    storage = auto_profile.generated_directory(panel, key)
+
+    def skill(version, name, text, modified):
+        path = storage / version / name / "SKILL.md"
+        path.parent.mkdir(parents=True)
+        path.write_text(text)
+        os.utime(path, ns=(modified, modified))
+        return path, {"folder": version, "note": text}
+
+    _, previous = skill("v-previous", "full-loop", "Older skill", 1_700_000_000_111_000_000)
+    current_path, current = skill("v-current", "full-loop", "Current skill", 1_700_000_000_222_000_000)
+    _, invalid = skill("v-current", "review", "   ", 1_700_000_000_444_000_000)
+    _, unchanged = skill("v-unchanged", "finish-task", "Other skill", 1_700_000_000_100_000_000)
+    saved = {
+        "version": 2, "current": None, "previous": None,
+        "generated": {"full-loop": current, "review": invalid, "finish-task": unchanged},
+        "previous_generated": {"full-loop": previous},
+    }
+    with closing(panel.db.conn):
+        panel.db.set_setting("auto-profile." + key, json.dumps(saved))
+        snapshot = auto_profile.snapshot(panel, root, key)
+        assert snapshot["updatedAt"] == 1_700_000_000_222
+        modified = 1_700_000_000_333_000_000
+        os.utime(current_path, ns=(modified, modified))
+        updated = auto_profile.snapshot(panel, root, key)
+        assert updated["updatedAt"] == 1_700_000_000_333
+        assert updated["revision"] == snapshot["revision"]
+        assert auto_profile.history(panel, key) == saved
+        auto_profile.change_profile(panel, root, key, "studio",
+                                    {"action": "rollback", "revision": updated["revision"]}, updated)
+        assert auto_profile.snapshot(panel, root, key)["updatedAt"] == 1_700_000_000_111

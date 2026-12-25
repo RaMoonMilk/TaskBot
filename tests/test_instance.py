@@ -3,7 +3,7 @@ from contextlib import closing
 
 import pytest
 
-from tg_inbox import hub_desk, instance, iterm_environment as env, web
+from tg_inbox import instance, iterm_environment as env, web
 from tg_inbox.db import DB
 
 
@@ -42,15 +42,12 @@ def test_two_profiles_and_rollback(tmp_path, monkeypatch):
     assert len(files) == 1 and "b" * 32 in files[0].name
 
 
-def test_fresh_panel_does_not_import_projects_or_hub(tmp_path, monkeypatch):
+def test_fresh_panel_does_not_import_projects(tmp_path, monkeypatch):
     monkeypatch.setattr(web, "INSTANCE", "a" * 32)
-    monkeypatch.setattr(hub_desk, "INSTANCE", "a" * 32)
-    monkeypatch.setattr(hub_desk, "installed", lambda: pytest.fail("Hub discovery"))
     panel = object.__new__(web.Panel)
     panel.db = DB(tmp_path / "isolated.db")
     with closing(panel.db.conn):
         assert asyncio.run(panel.repos()) == {}
-        assert asyncio.run(hub_desk.connected()) is None
 
 
 @pytest.mark.parametrize("upgrade_to_vertical", [False, True])
@@ -94,3 +91,22 @@ def test_new_copy_window_size_opt_in_and_rollback(tmp_path, monkeypatch, upgrade
             assert path.read_bytes() == backup
         env.change(db, False, path)
         assert current == before and not path.exists()
+
+
+def test_codex_exclusions_are_local(tmp_path, monkeypatch):
+    monkeypatch.setattr(instance, "SUPPORT", tmp_path)
+    monkeypatch.setattr(instance.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(instance, "INSTANCE", "a" * 32)
+    assert not instance.codex_options()
+    local = tmp_path / ".config/taskbot/disabled-mcp.txt"
+    local.parent.mkdir(parents=True)
+    local.write_text("sample_service")
+    assert len(instance.codex_options()) == 2
+    path = tmp_path / "disabled-mcp.txt"
+    path.write_text("sample_service")
+    assert instance.codex_options() == ["-c", 'mcp_servers.sample_service={enabled=false,command="/usr/bin/false"}']
+    path.write_text("invalid.argument")
+    with pytest.raises(ValueError):
+        instance.codex_options()
+    monkeypatch.setattr(instance, "INSTANCE", "")
+    assert not instance.codex_options()

@@ -14,7 +14,7 @@ from pathlib import Path
 from aiohttp import web
 
 from . import artifact_skill, auto_models, task_sources, task_document
-from . import auto_profile, hub_desk, iterm_environment, quick_links, setup_session
+from . import auto_profile, iterm_environment, quick_links, setup_session
 from . import automation
 from . import (artifacts, chat_images, collector, iterm, iterm_graphite, links,
                notifications, onboarding, ping, sessions, subagents)
@@ -105,37 +105,6 @@ class Panel:
         tree = next((w for w in trees if w["path"] == task["worktree"]), None) if task["worktree"] else trees[0]
         return tree, trees[0]
 
-    async def task_hub(self, request: web.Request) -> web.Response:
-        if request.headers.get("Origin") != f"{request.scheme}://{request.host}":
-            raise web.HTTPForbidden()
-        try:
-            data = await request.json()
-        except ValueError:
-            data = None
-        if (not isinstance(data, dict) or set(data) != {"project", "session_id", "enabled"}
-                or type(data["enabled"]) is not bool):
-            return web.json_response({"error": "Проверь параметры подключения"}, status=400)
-        task = self.db.get_task(int(request.match_info["id"]))
-        if (not task or task["status"] != "open" or data["project"] != task["project"]
-                or data["session_id"] != task["session_id"]):
-            return web.json_response({"error": "Карточка изменилась. Обнови список задач."}, status=409)
-        if not await hub_desk.set_enabled(task, data["enabled"]):
-            return web.json_response({"error": "Проверь, что Hub Desk запущен и задача доступна."}, status=409)
-        return web.json_response({"ok": True})
-
-    async def open_hub_desk(self, request: web.Request) -> web.Response:
-        if (request.content_type != "application/json" or
-                request.headers.get("Origin") != f"{request.scheme}://{request.host}" or
-                request.url.host not in ("127.0.0.1", "localhost")):
-            raise web.HTTPForbidden()
-        app = await hub_desk.connected()
-        if not app:
-            return web.json_response({"error": "Интеграция недоступна"}, status=404)
-        code, _ = await run(OPEN, str(app), timeout=5)
-        if code:
-            return web.json_response({"error": "Не удалось открыть приложение"}, status=502)
-        return web.json_response({"ok": True})
-
     async def state(self, request: web.Request) -> web.Response:
         code, out = await run("/bin/launchctl", "print", LAUNCHD_LABEL, timeout=5)
         pid = next((line.split("=")[1].strip() for line in out.splitlines() if line.strip().startswith("pid =")), None)
@@ -143,7 +112,6 @@ class Panel:
         only = request.query.get("project")
         use_iterm = request.query.get("terminal") == "iterm"
         tabs = await iterm.snapshot(self.db) if use_iterm else None
-        access = await hub_desk.access(self.db.all_tasks())
         tasks = []
         for t in self.db.all_tasks():
             if only and t["project"] != only:
@@ -179,7 +147,6 @@ class Panel:
         return web.json_response({
             "bot": {"running": code == 0, "pid": pid},
             "tasks": tasks,
-            **access,
             "pings": ping.active_watches(self.db),
             "notifications": notifications.unread(self.db),
             "channels": notifications.channels(self.db),
@@ -202,7 +169,7 @@ class Panel:
             agents = {t["id"]: iterm.state(self.db, t, tabs) for t in self.db.all_tasks()}
         else:
             agents = {t["id"]: await self.agent_state(t) for t in self.db.all_tasks()}
-        return web.json_response({"agents": agents, **await hub_desk.access(self.db.all_tasks()),
+        return web.json_response({"agents": agents,
                                   "hubs": await self.hub_states()})
 
     async def voice_state(self, request: web.Request) -> web.Response:
@@ -335,7 +302,7 @@ class Panel:
 
     async def open_session(self, wt: dict, title: str, sid: str | None, prompt: str, *,
                            project: str, task_id: int | None = None, resume_note: str = "") -> tuple[dict, str]:
-        model, effort = await hub_desk.settings(project, sid, task_id, self.session_settings(project))
+        model, effort = self.session_settings(project)
         if sid and sessions.codex_thread(sid):
             rule = auto_models.guidance(self, project)
             if task_id:
@@ -486,8 +453,6 @@ class Panel:
             for number, photo in enumerate(photos, 1):
                 path = self.cfg.data_dir / "chat-images" / photo["name"]
                 prompt += f"\n[Image #{number}] {path}"
-        if task["status"] == "open":
-            prompt += await hub_desk.guidance(task["project"], task["id"])
         prompt += artifact_skill.instruction(task)
         return prompt + (await self.auto_rules(task) if rules is None else rules)
 
@@ -525,7 +490,7 @@ class Panel:
                 return web.json_response({"error": "Codex ещё работает в этой сессии. Дождись завершения текущего шага."}, status=409)
             rules = await self.auto_rules(task, cwd, main)
             prompt = await self.auto_resume(task, rules, "iterm") if sid else await self.task_prompt(task, rules)
-            model, effort = await hub_desk.settings(task["project"], sid, task["id"], self.session_settings(task["project"]))
+            model, effort = self.session_settings(task["project"])
             rule = auto_models.guidance(self, task["project"])
             if sid:
                 rule += artifact_skill.instruction(task)
@@ -926,8 +891,6 @@ class Panel:
         app.router.add_get("/", self.index)
         app.router.add_get("/classic", self.classic)
         app.router.add_get("/api/state", self.state)
-        app.router.add_post("/api/hub-desk/open", self.open_hub_desk)
-        app.router.add_post(r"/api/tasks/{id:\d+}/hub", self.task_hub)
         app.router.add_get("/api/agents", self.agents)
         async def notify(request):
             return await notifications.handle(self.db, request)
