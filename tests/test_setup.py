@@ -76,3 +76,33 @@ def test_vertical_tabs_requires_iterm_install(monkeypatch, capsys, options):
     with pytest.raises(SystemExit, match="2"):
         setup.main()
     assert "--vertical-tabs требует установки с --iterm" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("variation", ["clean", "wrong_instance", "tasks", "folder", "telegram", "bot", "wrong_page"])
+def test_new_panel_before_open(monkeypatch, variation):
+    import io
+    import json
+    monkeypatch.setattr(setup, "INSTANCE", "new")
+    base = "http://127.0.0.1:9876"
+    onboarding = {"instance": "other" if variation == "wrong_instance" else "new",
+                  "has_tasks": False, "status": "new"}
+    state = {"projects": ["inbox"], "tasks": ["private"] if variation == "tasks" else [],
+             "worktrees": {"demo": []} if variation == "folder" else {}, "local_projects": [],
+             "bot": {"running": variation == "bot"}, "telegram_link": None}
+    responses = {"/": b"wrong" if variation == "wrong_page" else b"<title>TaskBot</title>",
+                 "/api/setup": json.dumps({"telegram": variation == "telegram"}).encode(),
+                 "/api/state": json.dumps(state).encode()}
+
+    def fetch(url, timeout):
+        assert url.startswith(base) and variation != "wrong_instance"
+        data = io.BytesIO(responses[url[len(base):]])
+        data.status = 200
+        return data
+
+    monkeypatch.setattr(setup, "build_opener", lambda *args: SimpleNamespace(open=fetch))
+    if variation == "clean":
+        setup.verify_new_panel(base, onboarding)
+    else:
+        with pytest.raises(SystemExit) as error:
+            setup.verify_new_panel(base, onboarding)
+        assert "private" not in str(error.value)

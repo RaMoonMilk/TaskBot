@@ -13,7 +13,7 @@ from urllib.request import build_opener, ProxyHandler, HTTPRedirectHandler
 
 from dotenv import set_key
 
-from .instance import INSTANCE, WEB, BOT
+from .instance import INSTANCE, WEB, BOT, LOG_DIR
 
 ROOT = Path(__file__).resolve().parents[2]
 ENV = ROOT / ".env"
@@ -94,11 +94,36 @@ def ready(url):
             with client.open(url + "/api/onboarding", timeout=1) as response:
                 state = json.load(response)
             if isinstance(state, dict) and (not INSTANCE or state.get("instance") == INSTANCE) and "tools" in state and "auto_default" in state:
-                return
+                return state
         except (OSError, ValueError):
             pass
         time.sleep(.4)
-    raise SystemExit("Панель не ответила. Проверь ~/Library/Logs/TaskBot/tg-inbox-web.err.log.")
+    raise SystemExit(f"Панель этой копии не ответила. Проверь {LOG_DIR / 'tg-inbox-web.err.log'}.")
+
+
+def verify_new_panel(url, onboarding):
+    """Check a fresh copy before opening the UI or applying terminal preferences."""
+    if not INSTANCE or onboarding.get("instance") != INSTANCE:
+        raise SystemExit("Адрес не принадлежит новой копии TaskBot.")
+    client = build_opener(ProxyHandler({}), LocalOnly())
+    try:
+        with client.open(url + "/", timeout=5) as page:
+            if page.status != 200 or b"<title>TaskBot</title>" not in page.read(4096):
+                raise SystemExit("Панель не вернула страницу TaskBot.")
+        with client.open(url + "/api/setup", timeout=5) as response:
+            setup = json.load(response)
+        with client.open(url + "/api/state", timeout=10) as response:
+            state = json.load(response)
+    except (OSError, ValueError) as exc:
+        raise SystemExit("Не удалось проверить новую панель. Проверь службу в папке этой копии.") from exc
+    if not (onboarding.get("has_tasks") is False and onboarding.get("status") == "new"
+            and isinstance(setup, dict) and setup.get("telegram") is False
+            and isinstance(state, dict) and state.get("tasks") == []
+            and state.get("projects") == ["inbox"] and state.get("worktrees") == {}
+            and state.get("local_projects") == [] and state.get("telegram_link") is None
+            and isinstance(state.get("bot"), dict) and state["bot"].get("running") is False):
+        raise SystemExit("Не удалось подтвердить чистую установку. Панель не открыта. Данные не удалены.")
+    print("Новая копия проверена. Задач и папок проектов нет, Telegram отключён.")
 
 
 def main():
@@ -155,6 +180,9 @@ def main():
         codex = shutil.which("codex")
     if not codex:
         raise SystemExit("Codex CLI не найден. Проверь PATH или задай CODEX_BIN и повтори установку.")
+    pending_check = ROOT / ".taskbot-first-start"
+    if INSTANCE and not ENV.exists() and not pending_check.exists():
+        pending_check.touch(mode=0o600, exist_ok=False)
     if not ENV.exists():
         with ENV.open("xb") as f:
             f.write((ROOT / ".env.example").read_bytes())
@@ -173,7 +201,10 @@ def main():
         run("launchctl", "kickstart", "-k", DOMAIN + "/" + WEB)
     run(CLI, "web-on")
     url = f"http://127.0.0.1:{port}"
-    ready(url)
+    onboarding = ready(url)
+    if INSTANCE and pending_check.exists():
+        verify_new_panel(url, onboarding)
+        pending_check.unlink()
     print(f"Панель проверена — {url}", flush=True)
     pending = []
     if subprocess.run([codex, "login", "status"], capture_output=True).returncode:
