@@ -1,0 +1,104 @@
+#tik-start { order:9; padding:0; width:30px; height:30px; border:0; background:transparent; flex:none; }
+#tik-start img { height:30px; width:auto; transition:transform .2s; }
+#tik-start:hover img { transform:translateY(-2px) rotate(-8deg); }
+#tik-tour { position:fixed; inset:0; z-index:1200; isolation:isolate; pointer-events:none; }
+#tik-tour[hidden], #tik-tour [hidden], #tik-lesson[hidden] { display:none!important; }
+#tik-light { position:absolute; border-radius:12px; border:2px solid #78adff; box-shadow:0 0 0 3px #529aff33,0 0 19px #498bff66,0 0 0 200vmax rgb(3 8 18 / .52); }
+#tik-place { position:absolute; display:flex; align-items:center; gap:12px; width:min(444px,calc(100vw - 24px)); }
+#tik-place.flip { flex-direction:row-reverse; }
+#tik-bird { width:106px; height:118px; object-fit:contain; flex:none; filter:drop-shadow(0 7px 8px #0309164a); animation:tik-float 3.2s ease-in-out infinite; }
+.flip #tik-bird { scale:-1 1; }
+@keyframes tik-float { 0%,100% { transform:translateY(2px) } 50% { transform:translateY(-4px) } }
+#tik-tour.moving #tik-place { transition:transform .32s cubic-bezier(.2,.85,.22,1); }
+#tik-card { position:relative; flex:1; min-width:0; pointer-events:auto; border:1px solid color-mix(in srgb,var(--strong) 28%,var(--panel));
+  background:linear-gradient(135deg,color-mix(in srgb,var(--panel) 89%,var(--blue)),var(--panel) 58%);
+  border-radius:18px; box-shadow:0 16px 46px #01051145, inset 0 1px 0 #ffffff0a; color:var(--strong); }
+#tik-card::before { content:""; position:absolute; top:49%; left:-8px; height:14px; width:14px; transform:rotate(45deg);
+  background:color-mix(in srgb,var(--panel) 94%,var(--blue)); border:inherit; border-top:0; border-right:0; }
+.flip #tik-card::before { right:-8px; left:auto; transform:rotate(225deg); background:var(--panel); }
+#tik-inner { padding:15px 17px; overflow:auto; max-height:calc(100dvh - 30px); }
+#tik-card h2 { margin:0; font-size:18px; line-height:1.24; font-weight:680; letter-spacing:-.03em; text-transform:none; overflow-wrap:anywhere; color:var(--strong); }
+#tik-card p { margin:8px 0 0; font-size:14px; line-height:1.42; overflow-wrap:anywhere; color:color-mix(in srgb,var(--strong) 85%,var(--panel)); }
+#tik-head, #tik-foot, #tik-lesson { display:flex; align-items:center; gap:8px; }
+#tik-head { justify-content:space-between; margin-bottom:9px; }
+#tik-dots { display:flex; gap:4px; }
+#tik-dots i { width:6px; height:5px; border-radius:6px; background:color-mix(in srgb,var(--strong) 18%,transparent); }
+#tik-dots .past { background:color-mix(in srgb,var(--blue) 52%,transparent); }
+#tik-dots .here { background:var(--blue); width:18px; }
+#tik-count, #tik-card small { font-size:12px; color:color-mix(in srgb,var(--strong) 70%,var(--panel)); line-height:1.45; }
+#tik-card small { display:block; margin-top:8px; overflow-wrap:anywhere; }
+#tik-card input, #tik-card select { margin-top:10px; width:100%; padding:8px; font-size:14px; border-radius:9px; }
+#tik-foot { margin-top:15px; gap:7px; }
+#tik-foot button { min-height:32px; padding:5px 9px; font-size:13px; border-radius:10px; }
+#tik-foot #tik-next { margin-left:auto; background:#3269df; color:white; border:0; padding-inline:14px; font-weight:600; }
+#tik-foot #tik-skip { padding-inline:2px; color:color-mix(in srgb,var(--strong) 70%,var(--panel)); }
+#tik-foot #tik-next:hover { background:#2557c5; }
+#tik-card #tik-error { color:var(--bad-ink); font-size:13px; }
+#tik-lesson { padding:14px; background:var(--panel); border-radius:10px; margin:10px 0; justify-content:space-between; gap:12px; }
+#tik-lesson small { color:var(--muted); display:block; margin-bottom:4px; }
+#tik-lesson b { color:var(--strong); }
+#tik-lesson button { flex:none; }
+@media (max-width:510px) {
+  #tik-place { gap:6px; width:calc(100vw - 20px); }
+  #tik-bird { width:clamp(46px,15vw,76px);height:auto; }
+  #tik-inner { padding:12px; }
+  #tik-foot { gap:4px; }
+  #tik-foot button,#tik-foot #tik-next { font-size:12px; padding-inline:7px; }
+  #tik-card h2 { font-size:16px; }
+  #tik-card p { font-size:13px; }
+}
+@media (prefers-reduced-motion:reduce) { #tik-bird {animation:none} #tik-tour.moving #tik-place,#tik-start img {transition:none} }
+#tik-title:focus { outline:none; }
+body:has(#tik-tour:not([hidden])) #notifications-test { display:none; }
+#tik-card #tik-title { user-select:text; }
+#tik-start:focus-visible { outline:2px solid var(--accent); }
+#tik-choose { margin-top:8px; padding:6px 10px; font-size:13px; }
+#tik-place:has(#tik-path, #tik-telegram, .terminal-styles) { width:min(662px,calc(100vw - 24px)); }
+#tik-card #tik-path { font:13px/1.45 var(--mono); padding:10px; }
+#tik-telegram { margin-top:12px; font-size:14px; line-height:1.45; overflow-wrap:anywhere; }
+#tik-telegram p { margin:6px 0 0; }
+.codex-setup { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.codex-setup-status { flex-basis:100%; color:var(--muted); }
+.codex-setup-status:empty { display:none; }
+#codex-setup-menu { margin-top:16px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; }
+#codex-setup-menu summary { cursor:pointer; font-weight:600; }
+#codex-setup-menu .codex-setup { margin-top:10px; }
+#folder-dialog { width:min(520px,calc(100vw - 28px)); padding:22px; border-radius:16px; }
+#folder-title { font-size:19px; color:var(--strong); }
+#folder-dialog label { display:block; margin:18px 0 6px; font-size:14px; font-weight:600; }
+#folder-dialog input { width:100%; min-width:0; padding:9px 10px; }
+#folder-dialog #folder-path { font:13px/1.5 var(--mono); }
+#folder-dialog button { min-height:36px; flex:none; }
+.folder-row { display:flex; align-items:center; gap:8px; }
+.folder-actions { justify-content:flex-end; margin-top:22px; }
+#folder-error:not(:empty), #folder-note:not(:empty) { display:block; margin-top:10px; font-size:13px; color:var(--muted); overflow-wrap:anywhere; }
+#folder-error:not(:empty) { color:var(--bad-ink); }
+#tik-extra .terminal-styles { margin-top:14px; }
+#tik-extra .terminal-info { margin-top:0; }
+
+.auto-option { display:flex; align-items:flex-start; gap:9px; cursor:pointer; }
+.auto-option input[type="checkbox"],
+#tik-card .auto-option input[type="checkbox"] { flex:none; width:16px; height:16px; margin:2px 0 0; padding:0; accent-color:var(--accent); }
+#tik-card .auto-option { margin-top:12px; color:var(--strong); font-size:14px; }
+#tik-card .auto-why { display:block; margin-top:6px; color:var(--accent); font-size:13px; text-align:left; }
+#auto-help { width:min(660px,calc(100vw - 24px)); max-height:calc(100dvh - 32px); padding:0 22px 20px; border-radius:16px; overflow:auto; }
+.auto-help-header { position:sticky; top:0; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 0; background:var(--panel); border-bottom:1px solid var(--border); }
+#auto-help h2, #auto-help h3 { margin:0; color:var(--strong); font-weight:680; letter-spacing:normal; text-transform:none; }
+#auto-help h2 { font-size:22px; }
+#auto-help h3 { font-size:16px; }
+#auto-help p, #auto-help dl, #auto-help ol { margin:10px 0 0; line-height:1.55; }
+#auto-help section { margin-top:17px; padding-top:17px; border-top:1px solid var(--border); }
+#auto-help-settings .auto-option { margin-top:10px; font-weight:600; color:var(--strong); }
+#auto-help ol { padding-left:20px; }
+#auto-help li + li { margin-top:6px; }
+#auto-help dl { display:grid; grid-template-columns:max-content 1fr; gap:6px 14px; }
+#auto-help dt { font:600 .92em/1.6 var(--mono); color:var(--accent); }
+#auto-help dd { margin:0; }
+#auto-help .auto-help-note { margin-top:16px; color:var(--muted); font-size:13px; }
+#auto-help-status { color:var(--muted); font-size:13px; }
+#auto-help-status:empty { margin:0; }
+@media (max-width:480px) {
+  #auto-help { padding:0 14px 14px; }
+  #auto-help dl { grid-template-columns:1fr; gap:2px; }
+  #auto-help dd + dt { margin-top:6px; }
+}

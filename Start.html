@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Установка TaskBot</title>
+<style>
+*{box-sizing:border-box}body{background:#141517;color:#f3f4f7;font:18px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;margin:0}
+main{width:min(100% - 40px,690px);margin:clamp(28px,8vh,96px) auto}header{display:flex;align-items:center;gap:10px;font-weight:700}
+svg{width:30px}h1{font-size:clamp(34px,6vw,50px);line-height:1.08;letter-spacing:-.04em;margin:34px 0 16px}
+p{color:#bfc2c9}section{background:#1e2023;border:1px solid #36383e;border-radius:18px;padding:22px;margin:24px 0}
+textarea{font:inherit;line-height:1.45;width:100%;background:none;color:inherit;border:0;resize:vertical;min-height:155px}
+button{background:#83aaff;border:none;border-radius:11px;padding:13px 18px;font:inherit;font-weight:600;color:#101721;cursor:pointer}button:hover{background:#aac5ff}
+a{color:#93b6ff}small{display:block;font-size:16px;color:#bfc2c9}#result{margin-top:8px}#result:empty{display:none}
+</style>
+<main><header><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#83aaff" d="M6 3h20q4 0 4 4v15q0 4-4 4H14l-7 6v-6H6q-4 0-4-4V7q0-4 4-4"/><path fill="none" stroke="#131a29" stroke-width="3" d="m9 14 5 5 9-10"/></svg>TaskBot</header>
+<h1>Установи TaskBot с Codex</h1>
+<p>На Mac скачай архив TaskBot-Setup.zip. Открой локальную сессию Codex с доступом к папке «Загрузки» и отправь ей этот запрос.</p>
+<section><textarea readonly aria-label="Запрос для Codex" id="prompt">Установи мне TaskBot на этом Mac. Найди TaskBot-Setup.zip или распакованную папку TaskBot в Загрузках, открой INSTALL.md и выполни установку по шагам. Настрой iTerm2, предложи подключить Telegram и проверь запуск. Токен в чате не запрашивай.</textarea>
+<button id="copy">Скопировать запрос для Codex</button><small role="status" id="result"></small></section>
+<p>Codex проверит программы, подберёт порт и откроет панель. Если macOS запросит разрешение, агент подскажет, какую кнопку нажать.</p>
+<small>Telegram можно пропустить. Для подключения создай бота в <a href="https://t.me/BotFather">@BotFather</a> и вставь токен только в локальное окно TaskBot.</small>
+</main>
+<script>
+const field=document.querySelector('textarea');
+document.querySelector('button').onclick=async()=>{
+  let ok=false;
+  try{await navigator.clipboard.writeText(field.value);ok=true}
+  catch{field.select();try{ok=document.execCommand('copy')}catch{}}
+  document.getElementById('result').textContent=ok?'Скопировано. Вставь запрос в Codex через ⌘V.':'Текст выделен. Нажми ⌘C и вставь в Codex.';
+};
+</script></html>

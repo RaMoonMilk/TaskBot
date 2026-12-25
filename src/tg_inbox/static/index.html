@@ -1,0 +1,2533 @@
+<!doctype html>
+<html lang="ru" data-theme="graphite" data-density="compact">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>TaskBot</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='%2361afef' d='M5 2.5h10a2.5 2.5 0 0 1 2.5 2.5v6.5A2.5 2.5 0 0 1 15 14H9.4l-3.2 3.1a.45.45 0 0 1-.76-.33V14H5a2.5 2.5 0 0 1-2.5-2.5V5A2.5 2.5 0 0 1 5 2.5Z'/%3E%3Cpath fill='none' stroke='%2321252b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round' d='m6.7 8.6 2.1 2.1 4.2-4.4'/%3E%3C/svg%3E">
+<style>
+  /* TaskBot. Цвета, плотность и кегль — токены темы на <html>: data-theme, data-density, --fs. */
+
+  /* --- темы --- */
+  :root, [data-theme="onedark"] {
+    color-scheme: dark;
+    --bg: #282c34; --deep: #21252b; --panel: #2c313a; --raise: #313640; --border: #3e4451;
+    /* muted светлее канонического #7f848e: текст обязан держать 4.5:1 */
+    --text: #abb2bf; --strong: #e6e9ef; --muted: #9aa1ad; --faint: #7f848e;
+    --accent: #61afef; --accent-ink: #1b1f27;
+    --red: #e06c75; --green: #98c379; --yellow: #e5c07b; --orange: #d19a66; --purple: #c678dd; --cyan: #56b6c2; --blue: #61afef;
+    --ok: var(--green); --warn: var(--yellow); --bad: var(--red); --bad-ink: #ee8d95; --bad-solid: #e06c75; --solid-ink: #1b1f27;
+    --ok-ink: var(--ok); --warn-ink: var(--warn);
+    --chip: #344455; --chip-text: #a9d1f5;
+  }
+  /* палитра прежнего вида TaskBot */
+  [data-theme="graphite"] {
+    color-scheme: dark;
+    --bg: #151618; --deep: #101113; --panel: #1e2023; --raise: #25282c; --border: #2e3034;
+    --text: #e8e8e6; --strong: #ffffff; --muted: #9a9a94; --faint: #6c6c67;
+    --accent: #6b9bff; --accent-ink: #0b1220;
+    --red: #f87171; --green: #4ade80; --yellow: #facc15; --orange: #fb923c; --purple: #c084fc; --cyan: #22d3ee; --blue: #6b9bff;
+    --ok: #4ade80; --warn: #fb923c; --bad: #f87171; --bad-ink: #f87171; --bad-solid: #f87171; --solid-ink: #1a0f10;
+    --chip: #25324d; --chip-text: #a9c2ff;
+  }
+  [data-theme="navy"] {
+    color-scheme: dark;
+    --bg: #0e1726; --deep: #0a111d; --panel: #132036; --raise: #192a44; --border: #243756;
+    --text: #bac6da; --strong: #eef3fb; --muted: #8e9bb3; --faint: #5d6b85;
+    --accent: #5aa2ff; --accent-ink: #06101e;
+    --red: #ff7b86; --green: #7ad08c; --yellow: #f0c674; --orange: #f39c64; --purple: #b69cf6; --cyan: #63d3e0; --blue: #5aa2ff;
+    --ok: var(--green); --warn: var(--yellow); --bad: var(--red); --bad-ink: #ff8f99; --bad-solid: #ff7b86; --solid-ink: #1a0b0d;
+    --chip: #1c3253; --chip-text: #a8cbff;
+  }
+  [data-theme="nord"] {
+    color-scheme: dark;
+    --bg: #2e3440; --deep: #292e39; --panel: #3b4252; --raise: #414959; --border: #4c566a;
+    --text: #d8dee9; --strong: #eceff4; --muted: #b6becc; --faint: #7b88a1;
+    --accent: #88c0d0; --accent-ink: #242933;
+    --red: #bf616a; --green: #a3be8c; --yellow: #ebcb8b; --orange: #d08770; --purple: #b48ead; --cyan: #8fbcbb; --blue: #81a1c1;
+    /* красный nord на панели не держит 3:1 — для статусов светлее */
+    --ok: var(--green); --warn: var(--yellow); --bad: #d98a92; --bad-ink: #eba9af; --bad-solid: #e2959c; --solid-ink: #242933;
+    --ok-ink: #b9d3a3;
+    --chip: #44516a; --chip-text: #bfe0ea;
+  }
+  [data-theme="light"] {
+    color-scheme: light;
+    --bg: #f4f4f5; --deep: #eaeaec; --panel: #ffffff; --raise: #f2f3f5; --border: #d9dadf;
+    --text: #383a42; --strong: #16171b; --muted: #5e6270; --faint: #a0a1a7;
+    --accent: #3a70e0; --accent-ink: #ffffff;
+    --red: #e45649; --green: #50a14f; --yellow: #c18401; --orange: #986801; --purple: #a626a4; --cyan: #0b77a8; --blue: #3a70e0;
+    --ok: #50a14f; --warn: #c18401; --bad: #e45649; --bad-ink: #c02d20; --bad-solid: #c42b1e; --solid-ink: #ffffff;
+    --ok-ink: #2f7a2e; --warn-ink: #8a5d00;
+    --chip: #e8eefc; --chip-text: #2a4fa8;
+  }
+
+  :root {
+    --fs: 13px; --pad: 8px; --gap: 6px; --rowpad: 3px; --rad: 10px;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    --mono: "SF Mono", ui-monospace, Menlo, Monaco, "JetBrains Mono", monospace;
+    --track: color-mix(in srgb, var(--border) 70%, var(--panel));
+  }
+  [data-density="normal"] { --pad: 12px; --gap: 10px; --rowpad: 6px; }
+  [data-density="comfy"] { --pad: 16px; --gap: 14px; --rowpad: 9px; }
+
+  /* --- база --- */
+  * { box-sizing: border-box; }
+  html { font-size: var(--fs); -webkit-text-size-adjust: 100%; overflow-x: hidden; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+         background: var(--bg); color: var(--text); font: 400 1rem/1.4 var(--sans); }
+  * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* липкая шапка не должна закрывать элемент, на который ушёл фокус с клавиатуры */
+  main :is(a, button, input, select, textarea) { scroll-margin-top: 10rem; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, kbd, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  kbd { font-size: .8rem; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: var(--muted); }
+  .muted { color: var(--muted); }
+  .small { font-size: .88rem; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .ico { display: inline-flex; width: 16px; height: 16px; flex: none; }
+  .ico svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .ico .fill { fill: currentColor; stroke: none; }
+  .ico.down { transform: rotate(90deg); }
+  .ico.big { width: 30px; height: 30px; }
+  .ico.big svg { stroke-width: 1.3; }
+  .spin { display: none; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  /* смена темы — плавно; класс держится 300 мс и не мешает первой отрисовке */
+  html.theming, html.theming *, html.theming *::before, html.theming *::after {
+    transition: background-color .22s, border-color .22s, color .22s, fill .22s, stroke .22s !important;
+  }
+
+  /* --- кнопки и поля --- */
+  button {
+    font: inherit; font-size: .92rem; line-height: 1.3; color: var(--text); background: var(--panel);
+    border: 1px solid var(--border); border-radius: 7px; padding: 3px 9px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    transition: border-color .12s, background-color .12s, color .12s;
+  }
+  button:hover { border-color: var(--accent); }
+
+  button:disabled { opacity: .5; cursor: default; }
+  button:disabled:hover { border-color: var(--border); }
+  .primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .primary:hover { filter: brightness(1.08); }
+  .danger { background: var(--bad-solid); border-color: var(--bad-solid); color: var(--solid-ink); font-weight: 600; }
+  .danger:hover { filter: brightness(1.08); border-color: var(--bad-solid); }
+  .ghost { background: transparent; }
+  .icon { width: 24px; height: 24px; padding: 0; justify-content: center; flex: none; }
+  .icon.ghost { border-color: transparent; color: var(--muted); }
+  .icon.ghost:hover { color: var(--strong); background: var(--raise); border-color: var(--border); }
+  .link { border: 0; background: none; padding: 0; color: var(--accent); font-size: .85rem; text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .link:hover { text-decoration: underline; border: 0; }
+  input, textarea, select {
+    font: inherit; color: var(--text); background: var(--deep); border: 1px solid var(--border);
+    border-radius: 7px; padding: 4px 8px; min-width: 0; width: 100%;
+  }
+  input::placeholder, textarea::placeholder { color: var(--muted); }
+  input:focus-visible, textarea:focus-visible, select:focus-visible {
+    outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+  textarea { min-height: 76px; resize: vertical; line-height: 1.4; }
+  .sel { position: relative; display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
+  .sel select { appearance: none; -webkit-appearance: none; padding-right: 24px; cursor: pointer; text-overflow: ellipsis; }
+  .sel .ico { position: absolute; right: 7px; width: 12px; height: 12px; color: var(--muted); pointer-events: none; }
+  .sel.chipish select { width: auto; max-width: 220px; background: transparent; border-radius: 999px; padding: 1px 24px 1px 10px; font-size: .86rem; font-weight: 600; color: var(--strong); line-height: 1.5; }
+  .sel.chipish select:hover { border-color: var(--accent); }
+
+  /* --- шапка: одна тонкая строка; на узком экране вторая — проект, поиск, «+» --- */
+  .top { position: sticky; top: 0; z-index: 10; background: var(--deep); border-bottom: 1px solid var(--border); }
+  .bar { display: flex; flex-direction: column; padding: 0 10px; max-width: 1480px; margin: 0 auto; }
+  .row1, .row2 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .row1 { height: 38px; border-bottom: 1px solid var(--border); margin: 0 -10px; padding: 0 10px; }
+  .row2 { padding: 6px 0 7px; }
+  .brand { display: flex; align-items: center; gap: 7px; color: var(--strong); font-weight: 650; letter-spacing: -.01em; font-size: 1.08rem; text-decoration: none !important; flex: none; }
+  .logo { width: 20px; height: 20px; }
+  .logo .bub { fill: var(--accent); }
+  .logo .tick { fill: none; stroke: var(--deep); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .sp { flex: 1 1 0; min-width: 0; }
+  .spinning .ico svg { animation: spin .8s linear infinite; }
+
+  .tabs { align-self: stretch; display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button {
+    color: var(--muted); padding: 0 10px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none;
+    margin-bottom: -1px; white-space: nowrap; font-weight: 500; font-size: 1rem; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .tabs button:hover { color: var(--text); border-bottom-color: transparent; }
+  .tabs button[aria-pressed="true"] { color: var(--strong); border-bottom-color: var(--accent); }
+  .tabs .n { font-size: .8rem; color: var(--muted); }
+  .tabs .n:empty { display: none; }
+
+  .search { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; }
+  .search .ico { position: absolute; left: 9px; width: 14px; height: 14px; color: var(--muted); pointer-events: none; }
+  .search input { padding: 4px 30px 4px 28px; }
+  .search kbd { position: absolute; right: 7px; pointer-events: none; }
+  .search input:focus ~ kbd, .search input:not(:placeholder-shown) ~ kbd { display: none; }
+  #auto-help-btn { flex: none; font-weight: 600; }
+  #add-btn { padding: 4px 11px 4px 8px; flex: none; }
+  #hub-btn, #adopt-btn, #agent-terminal-box, #hub-desk-btn { flex: none; }
+  #agent-terminal { padding: 3px 21px 3px 7px; font-size: .86rem; }
+  #adopt-box { margin-bottom: 8px; }
+  #adopt-box ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; overflow-wrap: anywhere; }
+
+  /* до 560 px: только значки, без подписей */
+  @media (max-width: 559px) {
+    .bname, #h-bot .lbl, #h-bot b, #collect-btn .t, #theme-btn .t, #add-btn .t, #hub-btn .t, #adopt-btn .t, #hub-desk-btn .t { display: none; }
+    /* от чипа остаётся одна чистая точка: без рамки и ореола, иначе выходят кружки в кружке */
+    #h-bot { border: 0; padding: 0 4px; }
+    #h-bot .dot { width: 9px; height: 9px; box-shadow: none; }
+    #collect-btn, #theme-btn, #add-btn, #hub-btn, #adopt-btn, #hub-desk-btn, #open-window-btn { width: 30px; height: 30px; padding: 0; justify-content: center; }
+    .tabs button { padding: 0 8px; }
+    .sel.chipish { flex: 0 1 40%; }
+    .sel.chipish select { width: 100%; max-width: none; }
+  }
+  @media (max-width: 420px) {
+    .row1 { flex-wrap: wrap; height: auto; min-height: 38px; padding-block: 3px; gap: 4px; }
+  }
+  /* от 1320 px — одной строкой, высота 42 px */
+  @media (min-width: 1320px) {
+    .bar { max-width: 1680px; flex-direction: row; align-items: center; gap: 8px; height: 42px; padding: 0 14px; }
+    .row1, .row2 { display: contents; }
+    .brand { order: 1; margin-right: 6px; }
+    .tabs { order: 2; flex: none; }
+    #project-box { order: 3; margin-left: 8px; flex: none; }
+    #hub-btn, #adopt-btn, #agent-terminal-box { order: 3; }
+  }
+  /* на средней ширине подписи новых кнопок не влезают в строку шапки */
+  @media (min-width: 1320px) and (max-width: 1599px) {
+    #hub-btn .t, #adopt-btn .t, #collect-btn .t, #hub-desk-btn .t, #theme-btn .t { display: none; }
+    #hub-btn, #adopt-btn, #collect-btn, #hub-desk-btn, #theme-btn { width: 30px; height: 30px; padding: 0; justify-content: center; }
+  }
+  @media (min-width: 1320px) {
+    .search { order: 4; flex: 0 1 340px; }
+    #add-btn { order: 5; }
+    .sp { order: 6; }
+    #h-bot { order: 7; }
+    #collect-btn { order: 8; }
+    #hub-desk-btn, #open-window-btn, #auto-help-btn, #theme-btn { order: 9; }
+  }
+
+  /* --- раскладка --- */
+  main { flex: 1 0 auto; width: 100%; max-width: 1480px; margin: 0 auto; padding: 8px 10px 14px; }
+  .layout { display: grid; gap: var(--gap); align-items: start; grid-template-columns: minmax(0, 1fr); }
+  .col { display: grid; gap: var(--gap); align-content: start; min-width: 0; }
+  @media (min-width: 900px) {
+    main { padding: 10px 14px 16px; }
+    .layout { grid-template-columns: minmax(0, 1fr) 300px; }
+  }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--rad); padding: var(--pad) calc(var(--pad) + 2px); min-width: 0; }
+  .h {
+    margin: 0 0 6px; display: flex; align-items: center; gap: 8px; min-width: 0;
+    font: 600 .76rem/1.3 var(--sans); letter-spacing: .09em; text-transform: uppercase; color: var(--muted);
+  }
+  .h .n { font-family: var(--mono); letter-spacing: 0; }
+  .h .r { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: .85rem; }
+  .empty { display: grid; justify-items: center; gap: 4px; padding: 22px 0 18px; color: var(--muted); border: 1px dashed var(--border); border-radius: var(--rad); }
+  .empty .ico.big { color: var(--faint); }
+  .empty p { margin: 0; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .btns.end { justify-content: flex-end; }
+
+  /* --- чипы и точки --- */
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 0 8px; font-size: .82rem;
+    background: var(--chip); color: var(--chip-text); white-space: nowrap; max-width: 100%; min-width: 0; line-height: 1.55;
+  }
+  a.chip:hover { text-decoration: none; filter: brightness(1.12); }
+  .chip.mono { font-size: .8rem; }
+  .chip.line { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .chip.st { background: transparent; border: 1px solid var(--border); color: var(--text); flex: none; }
+  .chip.st b { font-weight: 600; color: var(--strong); }
+  .chip.st.ok .dot { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
+  .chip.st.bad { border-color: var(--bad); }
+  .chip.st.bad .dot { background: var(--bad); }
+  .chip.st.bad b { color: var(--bad-ink); }
+  .chip.hot { background: transparent; border: 1px solid color-mix(in srgb, var(--warn) 55%, var(--border)); color: var(--warn-ink); white-space: normal; border-radius: 10px; overflow-wrap: anywhere; }
+  .chip.hot .ico { width: 12px; height: 12px; }
+  .chip.proj { white-space: normal; border-radius: 10px; overflow-wrap: anywhere; }
+  .chip .t { overflow: hidden; text-overflow: ellipsis; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: none; display: inline-block; }
+  .dot.on, .dot.ok { background: var(--ok); }
+  .dot.on { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
+  .dot.merged { background: var(--purple); }
+  .dot.closed { background: var(--faint); }
+  .dot.hollow { background: transparent; box-shadow: inset 0 0 0 1.5px var(--faint); }
+
+  /* --- формы правки и добавления --- */
+  .edit { display: grid; gap: 8px; min-width: 0; }
+  .edit > .h { margin: 0; }
+  .fld { display: grid; gap: 3px; min-width: 0; }
+  .fld > .h { margin: 0; }
+  .cols { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @container list (max-width: 540px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+
+  /* --- список: каждая задача — отдельный блок со своей рамкой --- */
+  .list { container: list / inline-size; }
+  .rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--gap); }
+  .task {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: stretch;
+    padding: calc(var(--rowpad) + 2px) calc(var(--rowpad) + 2px) calc(var(--rowpad) + 2px) 10px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--rad);
+  }
+  .main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 3px; align-items: start; align-content: start; padding-top: 1px; }
+  .main > .head { grid-column: 1; grid-row: 1; }
+  .main > .acts { grid-column: 2; grid-row: 1; }
+  .main > .details, .main > .more, .main > .chips, .main > .card-groups, .main > .linker, .main > .tree { grid-column: 1 / -1; }
+  .tree { color: var(--muted); font-size: .78rem; overflow-wrap: anywhere; }
+  .task.editing { display: block; padding: calc(var(--rowpad) + 4px) 10px 10px; }
+
+  .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 8px; min-width: 0; padding-top: 2px; }
+  .task-id { color: var(--muted); font-size: .82rem; }
+  .task-title {
+    flex: 1 1 14ch; min-width: 0; display: block; padding: 0; border: 0; border-radius: 4px; background: none; text-align: left;
+    white-space: normal; overflow-wrap: anywhere; font-size: 1rem; font-weight: 600; color: var(--strong);
+  }
+  .task-title:hover { color: var(--accent); }
+  .task.closed .task-title { color: var(--muted); text-decoration: line-through; font-weight: 500; }
+  .head .chip { flex: none; }
+  .status { display: inline-flex; align-items: center; gap: 5px; font-size: .82rem; color: var(--muted); white-space: nowrap; }
+  .status .ico { width: 13px; height: 13px; }
+  .status.ok { color: var(--ok-ink); }
+
+  .details { color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 110ch; font-size: .92rem; min-width: 0; }
+  /* длинное описание (промпт агенту и т.п.) съедает весь список: показываем первые 10 строк, остальное — по кнопке */
+  .details.clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 10; overflow: hidden; }
+  .more { justify-self: start; }
+  .more:hover { text-decoration: underline; }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; margin-top: 5px; }
+  .chips:empty { display: none; }
+  .card-groups { display: grid; gap: 2px; list-style: none; min-width: 0; margin: 5px 0 0; padding: 0; }
+  .card-group { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 5px 8px; min-width: 0; padding: 5px 0 3px; border-top: 1px solid var(--border); }
+  .card-group .chips { flex: 1 1 12rem; margin: 0; }
+  .card-group-label { font-size: .8rem; color: var(--muted); line-height: 1.55; }
+  .artifact-chip { border: 1px solid var(--border); }
+  .artifact-chip .ico { flex: none; }
+  .artifact-edit { display: grid; gap: 5px; }
+  .artifact-edit .btns { justify-content: flex-start; }
+  .chat { display: grid; gap: 6px; }
+  .chat-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; }
+  .chat-head h2 { margin: 0; font-size: 1rem; color: var(--strong); }
+  .chat-head span { overflow-wrap: anywhere; }
+  .chat-form { display: flex; align-items: flex-end; gap: 4px; }
+  .chat-form textarea { flex: 1; min-width: 0; display: block; min-height: 30px; max-height: 8rem; resize: none; }
+  .chat-form .icon { width: 30px; height: 30px; }
+  .chat-form textarea.drop-ready { outline: 2px dashed var(--accent); outline-offset: -2px; background:var(--chip); }
+  .chat-images { display: flex; gap: 5px; flex-wrap: wrap; }
+  .chat-images:empty { display: none; }
+  .chat-image { position: relative; display: inline-flex; }
+  .chat-image-preview {
+    display: grid; gap: 2px; padding: 3px; text-align: center; background: var(--deep);
+    font: .72rem var(--mono); color: var(--muted);
+  }
+  .chat-image-preview img { display: block; width: 64px; height: 42px; object-fit: contain; border-radius: 3px; }
+  .chat-image > .icon { position: absolute; top: 2px; right: 2px; width: 21px; height: 21px; background: var(--panel); }
+  .chat-image-dialog { width: fit-content; max-width: 94vw; }
+  .chat-image-dialog .cf-head { justify-content: space-between; margin-bottom: 6px; }
+  .chat-image-dialog > img { display: block; max-width: 100%; max-height: 75vh; object-fit: contain; }
+  .chat-voice { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+  .chat-status, .chat-line p { margin: 0; overflow-wrap: anywhere; }
+  .chat-status.error { color: var(--bad-ink); }
+  .chat-history summary { width: fit-content; cursor: pointer; color: var(--muted); }
+  .chat-lines { display: grid; gap: 5px; max-height: 18rem; overflow: auto; margin-top: 4px; }
+  .chat-line { display: grid; min-width: 0; gap: 4px; padding: 6px 8px; border-radius: 7px; background: var(--deep); }
+  .chat-line p { white-space: pre-wrap; }
+  .chat-task { white-space: normal; overflow-wrap: anywhere; text-align: left; justify-self: start; }
+  .agent-actions { align-self: start; display: grid; width: 64px; gap: 5px; }
+  .task-switch {
+    width: 100%; display: flex; align-items: center; justify-content: center; gap: 4px;
+    padding: 4px 2px; min-height: 28px; border-radius: 7px; font-size: .8rem; font-weight: 600;
+    color: var(--muted); background: transparent;
+  }
+  .task-switch[aria-checked="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--panel)); }
+  .task-switch:hover { border-color: var(--accent); }
+  .task-switch .track { display: flex; flex: 0 0 22px; align-items: center; height: 13px; border-radius: 12px; background: var(--muted); padding: 2px; box-sizing: border-box; }
+  .task-switch .track::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--panel); }
+  .task-switch[aria-checked="true"] .track { justify-content: flex-end; background: var(--accent); }
+  .task-switch:disabled { opacity: .6; cursor: default; }
+  .task-switch[aria-busy="true"] { cursor: wait; }
+
+  .acts { display: flex; align-items: center; gap: 3px; }
+  .doneb { border-radius: 999px; padding: 1px 10px 1px 8px; font-size: .86rem; color: var(--text); }
+  .doneb:hover { border-color: var(--ok); color: var(--ok-ink); }
+  /* «Агент» — главная кнопка задачи: крупный квадрат справа сверху, одинаковый у всех — между агентами переключаются часто, в неё нельзя промахиваться */
+  .agent {
+    position: relative; align-self: start; flex: none; width: 64px; height: 64px; padding: 4px; flex-direction: column; justify-content: center;
+    gap: 4px; border-radius: 9px; background: var(--raise); font-size: .88rem; font-weight: 600; color: var(--strong);
+  }
+  .agent .ico { width: 22px; height: 22px; }
+  .agent:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--raise)); }
+  .agent:active { transform: translateY(1px); }
+  .agent.on, #hub-btn.on { border-color: color-mix(in srgb, var(--ok) 60%, var(--border)); background: color-mix(in srgb, var(--ok) 15%, var(--panel)); color: var(--ok-ink); }
+  .agent.on:hover, #hub-btn.on:hover { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 24%, var(--panel)); }
+  /* три состояния: закрыт — серая, открыт — зелёная, работает — синяя с мерцающей иконкой */
+  .agent.work, #hub-btn.work { border-color: color-mix(in srgb, var(--accent) 65%, var(--border)); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); color: var(--accent); }
+  .agent.work:hover, #hub-btn.work:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 26%, var(--panel)); }
+  .agent.work .ico, #hub-btn.work .ico { animation: pulse 1.4s ease-in-out infinite; }
+  /* «ты здесь»: вкладка агента сейчас на экране Orca — кнопка залита цветом своего состояния */
+  .agent.here, .agent.here:hover, #hub-btn.here, #hub-btn.here:hover { border-color: var(--ok-ink); background: var(--ok-ink); color: var(--solid-ink); }
+  .agent.here.work, .agent.here.work:hover, #hub-btn.here.work, #hub-btn.here.work:hover { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+  .agent.here:hover, #hub-btn.here:hover { filter: brightness(1.08); }
+  .agent.here .sub { color: inherit; }
+  .agent .spin { display: inline-block; width: 20px; height: 20px; border-width: 2.5px; color: var(--accent); }
+  .agent .sub { position: absolute; top: 5px; right: 6px; }
+  /* работающие субагенты агента */
+  .sub { color: var(--ok-ink); font: 700 .88rem/1 var(--mono); }
+  .secs { display: flex; align-items: center; gap: 2px; }
+  .slot { display: none; }
+  /* в широкой раскладке у кнопок одинаковая ширина: столбец «Сделал» идёт ровно по всем задачам */
+  @container list (min-width: 720px) {
+    .slot { display: block; width: 24px; flex: none; }
+    .doneb { min-width: 82px; justify-content: center; }
+  }
+  /* узкая колонка (вкладка Orca, телефон): строка течёт — чипы и кнопки делят строку, если помещаются, иначе кнопки уходят ниже */
+  @container list (max-width: 719px) {
+    .main { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+    .main > .head, .main > .details, .main > .card-groups, .main > .linker, .main > .tree { flex: 1 1 100%; }
+    .main > .chips { flex: 1 1 auto; min-width: 0; }
+    .main > .acts { flex: 0 0 auto; margin-left: auto; order: 9; }
+  }
+
+  /* выбор открытого агента для привязки */
+  .linker { display: grid; gap: 5px; background: var(--deep); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px 9px; min-width: 0; margin-top: 3px; }
+  .linker p { margin: 0; }
+  .cand { display: grid; gap: 1px; width: 100%; text-align: left; white-space: normal; padding: 5px 9px; }
+  .cand .ct { display: flex; align-items: center; gap: 6px; color: var(--strong); min-width: 0; overflow-wrap: anywhere; }
+  .cand .ct .ico { width: 13px; height: 13px; color: var(--warn); }
+
+  /* загрузка и ошибка первого запроса */
+  .sk { display: grid; gap: 6px; padding: 12px 10px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--rad); }
+  .sk span { height: 10px; border-radius: 5px; background: var(--track); animation: pulse 1.3s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+
+  /* --- боковые карточки --- */
+  .botrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+  .botrow .dot { width: 9px; height: 9px; }
+  .bstate { font-weight: 600; color: var(--strong); margin-right: auto; }
+  .notice-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+  .notice-heading .n { color: var(--accent); }
+  .notice-settings { padding-top: 5px; border-top: 1px solid var(--border); }
+  .notice-settings summary { cursor: pointer; }
+  .notice-settings-body { display: grid; gap: 5px; padding-top: 6px; }
+  .notice-settings-body label { display: flex; align-items: center; gap: 6px; }
+  .notice-settings-body input { width: auto; flex: none; margin: 0; padding: 0; accent-color: var(--accent); }
+  .notice-settings-body button { justify-self: start; }
+  .notice-list { list-style: none; margin: 0; padding: 0; }
+  .notice-item { min-width: 0; overflow-wrap: anywhere; border-top: 1px solid var(--border); padding: 6px 0; }
+  .notice-message { white-space: pre-line; }
+  .notice-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 8px; margin-top: 3px; }
+  .notice-actions button, .notice-heading button, .notice-settings-body button { min-height: 26px; padding: 2px 6px; }
+  .notice-error { color: var(--bad-ink); }
+  .prs, .qls { display: grid; }
+  .pr-group + .pr-group { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 8px; }
+  .pr-group-title { margin: 0 0 3px; font-size: .85rem; font-weight: 600; overflow-wrap: anywhere; }
+  .pr-group-title .link { font: inherit; white-space: normal; text-align: left; }
+  .pr-group-title .link:hover { text-decoration: underline; }
+  .pr { display: grid; gap: 0; padding: 5px 5px; margin: 0 -5px; border-top: 1px solid var(--border); border-radius: 6px; color: var(--text); }
+  .pr:first-child { border-top: 0; }
+  .pr:hover { background: var(--raise); text-decoration: none; }
+  .pr b { color: var(--accent); font: 500 .88rem var(--mono); overflow-wrap: anywhere; }
+  .pr span { color: var(--muted); font-size: .88rem; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ql { display: flex; align-items: center; gap: 8px; padding: 5px 5px; margin: 0 -5px; border-top: 1px solid var(--border); border-radius: 6px; min-width: 0; }
+  .ql:first-child { border-top: 0; }
+  .ql:hover { background: var(--raise); text-decoration: none; }
+  .ql span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .ql .ico { width: 13px; height: 13px; color: var(--muted); }
+  .links-edit { display: grid; gap: 8px; }
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; gap: 6px; }
+
+  /* --- поповер «Тема» --- */
+  .pop {
+    position: fixed; z-index: 30; width: min(340px, calc(100vw - 16px)); background: var(--panel);
+    border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: grid; gap: 12px;
+    box-shadow: 0 10px 28px rgb(0 0 0 / .32); max-height: calc(100dvh - 56px); overflow-y: auto; overscroll-behavior: contain;
+  }
+  .pop .h { margin: 0 0 6px; }
+  .pop .h .icon { margin-right: -4px; }
+  .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+  .presets button { flex-direction: column; align-items: stretch; gap: 5px; padding: 5px; font-size: .82rem; }
+  .presets button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .pv { display: flex; height: 22px; border-radius: 5px; overflow: hidden; border: 1px solid var(--border); background: var(--bg); padding: 4px; gap: 3px; }
+  .pv i { flex: 1; border-radius: 2px; background: var(--panel); }
+  .pv i:nth-child(2) { flex: .5; background: var(--accent); }
+  .pv i:nth-child(3) { flex: .3; background: var(--green); }
+  .pv[data-theme="auto"] { background: linear-gradient(90deg, #282c34 50%, #f4f4f5 50%); }
+  .pv[data-theme="auto"] i:first-child { background: linear-gradient(90deg, #2c313a 50%, #ffffff 50%); }
+  .swatches { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .sw { width: 24px; height: 24px; border-radius: 50%; padding: 0; border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--border); }
+  .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--strong); }
+  .swatches input[type="color"] { width: 30px; height: 26px; padding: 0 2px; border-radius: 6px; cursor: pointer; background: var(--deep); }
+  .opts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .opts button[aria-pressed="true"] { border-color: var(--accent); color: var(--strong); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+
+  .terminal-styles { margin-top: 3px; display: grid; gap: 7px; min-width: 0; }
+  .terminal-heading { font-size: 14px; color: var(--strong); }
+  .terminal-options { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5px; }
+  .terminal-options button { justify-content:center; padding:6px 2px; min-width:0; font-size:12px; }
+  .terminal-options button:first-child { grid-column:1/-1; }
+  .terminal-dot { width:11px; height:11px; border-radius:50%; background:var(--bg); border:2px solid var(--accent); }
+  .terminal-dot[data-theme="auto"] { background:linear-gradient(90deg,#282c34 50%,#f4f4f5 50%); border:1px solid var(--muted); }
+  .terminal-info, .terminal-help { color:var(--muted); font-size:12px; line-height:1.45; }
+  .terminal-help summary { cursor:pointer; color:var(--accent); }
+  .terminal-help p { margin:6px 0 0; }
+  .terminal-size { justify-self:start; }
+  @media (max-width:440px) { .terminal-options { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  /* --- подтверждение --- */
+  dialog.confirm {
+    width: min(440px, calc(100vw - 24px)); padding: 14px; border: 1px solid var(--border); border-radius: 12px;
+    background: var(--panel); color: var(--text); box-shadow: 0 16px 40px rgb(0 0 0 / .4);
+  }
+  dialog.confirm::backdrop { background: rgb(0 0 0 / .5); }
+  dialog.confirm:focus-visible { outline: none; }
+  .cf-head { display: flex; align-items: flex-start; gap: 9px; min-width: 0; }
+  .cf-head .ico { margin-top: 2px; color: var(--warn); }
+  .cf-head strong { color: var(--strong); flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .cf-text { margin: 8px 0 14px 25px; color: var(--text); overflow-wrap: anywhere; }
+  .cf-text:empty { display: none; }
+  .cf-btns { margin-top: 12px; }
+
+  /* --- тост --- */
+  .toast {
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 50; max-width: calc(100vw - 32px);
+    background: var(--strong); color: var(--bg); padding: 7px 14px; border-radius: 8px; font-weight: 500;
+    opacity: 0; transition: opacity .2s; pointer-events: none; white-space: pre-line; overflow-wrap: anywhere;
+  }
+  .toast.show { opacity: .95; }
+  .toast.quiet { background: var(--raise); color: var(--text); border: 1px solid var(--border); font-weight: 400; font-size: .9rem; }
+  .toast.bad { background: var(--bad-solid); color: var(--solid-ink); max-height: 50vh; overflow: hidden; }
+
+  /* --- первая загрузка: карточки поднимаются лесенкой --- */
+  @keyframes rise { from { opacity: 0; transform: translateY(5px); } }
+  .boot .col > * { animation: rise .3s ease-out both; }
+  .boot .col > :nth-child(2) { animation-delay: 50ms; }
+  .boot .col > :nth-child(n+3) { animation-delay: 100ms; }
+  .boot .rows > .task { animation: rise .26s ease-out both; animation-delay: calc(var(--i, 0) * 24ms); }
+  @media (prefers-reduced-motion: reduce) {
+    .boot .col > *, .boot .rows > .task { animation: none; }
+    .sk span, .spin, .spinning .ico svg { animation-duration: 2.4s; }
+    .agent.work .ico, #hub-btn.work .ico { animation: none; }
+    .toast, button { transition: none; }
+    html.theming, html.theming *, html.theming *::before, html.theming *::after { transition: none !important; }
+  }
+</style>
+<script>
+// Тема применяется до первой отрисовки: скрипт стоит в <head> без defer, иначе страница мигнёт чужими цветами
+const Look = (() => {
+  const THEMES = { auto: 'Системная', onedark: 'One Dark', graphite: 'Graphite', navy: 'Navy', nord: 'Nord', light: 'One Light' };
+  const DENSITY = { compact: 'Плотно', normal: 'Обычно', comfy: 'Свободно' };
+  const FONTS = [12, 13, 14, 15];
+  const ACCENTS = { blue: 'синий', cyan: 'бирюзовый', green: 'зелёный', yellow: 'жёлтый', orange: 'оранжевый', red: 'красный', purple: 'фиолетовый' };
+
+  // localStorage: в приватном окне может бросать
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('taskbot.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('taskbot.' + k, JSON.stringify(v)); } catch { /* без памяти — не беда */ } },
+  };
+  const saved = Object(store.get('theme', {}));
+  const prefs = {
+    preset: typeof saved.preset === 'string' && Object.hasOwn(THEMES, saved.preset) ? saved.preset : 'graphite',
+    accent: typeof saved.accent === 'string' ? saved.accent : '',
+    density: typeof saved.density === 'string' && Object.hasOwn(DENSITY, saved.density) ? saved.density : 'compact',
+    font: FONTS.includes(saved.font) ? saved.font : 13,
+  };
+  // ?theme=&density= — поверх сохранённого и без записи (для скриншотов)
+  const look = { ...prefs };
+  const query = new URLSearchParams(location.search);
+  if (Object.hasOwn(THEMES, String(query.get('theme')))) look.preset = query.get('theme');
+  if (Object.hasOwn(DENSITY, String(query.get('density')))) look.density = query.get('density');
+
+  const light = matchMedia('(prefers-color-scheme: light)');
+
+  function lum(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex).trim());
+    if (!m) return null;
+    const c = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+
+  function apply() {
+    const r = document.documentElement;
+    r.dataset.theme = look.preset === 'auto' ? (light.matches ? 'light' : 'onedark') : look.preset;
+    r.dataset.density = look.density;
+    r.style.setProperty('--fs', look.font + 'px');
+    const a = look.accent;
+    if (/^#[0-9a-f]{6}$/i.test(a)) r.style.setProperty('--accent', a);
+    else if (Object.hasOwn(ACCENTS, a)) r.style.setProperty('--accent', `var(--${a})`);
+    else r.style.removeProperty('--accent');
+    r.style.removeProperty('--accent-ink');
+    if (a) {
+      // текст на акценте: белый или тёмный — что контрастнее
+      const L = lum(getComputedStyle(r).getPropertyValue('--accent'));
+      if (L != null) r.style.setProperty('--accent-ink', 1.05 / (L + 0.05) >= (L + 0.05) / 0.058 ? '#ffffff' : '#14161b');
+    }
+  }
+
+  let timer;
+  const api = {
+    THEMES, DENSITY, FONTS, ACCENTS, look, onchange: null,
+    get preset() { return prefs.preset; },
+    set(k, v) {
+      prefs[k] = v;
+      look[k] = v;
+      store.set('theme', prefs);
+      const r = document.documentElement;
+      r.classList.add('theming');
+      clearTimeout(timer);
+      timer = setTimeout(() => r.classList.remove('theming'), 300);
+      apply();
+      if (api.onchange) api.onchange(k, v);
+    },
+    // пока тянут палитру «Свой цвет»: показываем, но не сохраняем
+    preview(accent) { look.accent = accent; apply(); },
+  };
+  light.addEventListener('change', () => { if (look.preset === 'auto') apply(); });
+  apply();
+  return api;
+})();
+</script>
+<link rel="stylesheet" href="/onboarding/tour.css">
+</head>
+<body class="boot">
+<header class="top">
+  <div class="bar">
+    <div class="row1">
+      <a class="brand" href="/" aria-label="TaskBot — на главную">
+        <svg class="logo" viewBox="0 0 20 20" aria-hidden="true"><path class="bub" d="M5 2.5h10a2.5 2.5 0 0 1 2.5 2.5v6.5A2.5 2.5 0 0 1 15 14H9.4l-3.2 3.1a.45.45 0 0 1-.76-.33V14H5a2.5 2.5 0 0 1-2.5-2.5V5A2.5 2.5 0 0 1 5 2.5Z"/><path class="tick" d="m6.7 8.6 2.1 2.1 4.2-4.4"/></svg>
+        <span class="bname">TaskBot</span>
+      </a>
+      <nav class="tabs" id="filters" aria-label="Фильтр задач">
+        <button type="button" data-tab="open" aria-pressed="true">Открытые <span class="n mono"></span></button>
+        <button type="button" data-tab="closed" aria-pressed="false">Закрытые <span class="n mono"></span></button>
+        <button type="button" data-tab="all" aria-pressed="false">Все <span class="n mono"></span></button>
+      </nav>
+      <span class="sp"></span>
+      <span class="chip st meta" id="h-bot" title="Состояние бота" hidden><i class="dot"></i><span class="lbl">бот</span> <b>…</b></span>
+      <button type="button" id="collect-btn" aria-label="Собрать ссылки" title="Собрать ссылки по всем задачам: карточки и PR из текста, сессий агентов и GitHub"><span data-icon="refresh"></span><span class="t">Собрать ссылки</span></button>
+      <button type="button" id="hub-desk-btn" aria-label="Открыть Hub Desk" title="Открыть Hub Desk" hidden><span data-icon="ext"></span><span class="t">Hub Desk</span></button>
+      <button type="button" class="icon" id="open-window-btn" aria-label="Открыть TaskBot в отдельном окне" title="Открыть TaskBot в отдельном окне"><span data-icon="ext"></span></button>
+      <button type="button" id="tik-start" aria-label="Знакомство с TaskBot" title="Тик · Знакомство с TaskBot" disabled><img src="/onboarding/tik.png" alt=""></button>
+      <button type="button" id="auto-help-btn" aria-label="Автоматизация TaskBot" title="Автоматизация TaskBot · справка и настройки" aria-haspopup="dialog">Auto</button>
+      <button type="button" id="theme-btn" aria-label="Тема" title="Тема: оформление, акцент, плотность и размер шрифта" aria-haspopup="dialog" aria-expanded="false" aria-controls="theme-pop"><span data-icon="theme"></span><span class="t">Тема</span></button>
+    </div>
+    <div class="row2">
+      <label class="sel chipish" id="project-box" title="Проект: фильтр задач и папка, где открываются агенты" hidden>
+        <span class="sr">Проект</span>
+        <select id="project"></select>
+        <span data-icon="chev" data-cls="down"></span>
+      </label>
+      <button type="button" id="hub-btn" hidden></button>
+      <label class="sel" id="agent-terminal-box" title="Где кнопка «Агент» открывает Codex">
+        <span class="sr">Среда запуска по кнопке «Агент»</span>
+        <select id="agent-terminal">
+          <option value="orca">Orca</option>
+          <option value="iterm">iTerm2</option>
+        </select>
+        <span data-icon="chev" data-cls="down"></span>
+      </label>
+      <button type="button" id="adopt-btn" hidden></button>
+      <label class="search">
+        <span class="sr">Поиск по задачам</span>
+        <span data-icon="search"></span>
+        <input id="search" autocomplete="off" placeholder="Поиск: DEMO-123, логи, PR…">
+        <kbd aria-hidden="true">/</kbd>
+      </label>
+      <button type="button" class="primary" id="add-btn" aria-label="Добавить задачу" title="Добавить задачу" disabled><span data-icon="plus"></span><span class="t">Задача</span></button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="layout" id="layout">
+    <section class="col" aria-label="Задачи">
+      <section class="card chat" id="chat-panel" aria-labelledby="chat-title">
+        <div class="chat-head">
+          <h2 id="chat-title">TaskBot AI</h2>
+          <span class="muted small" id="chat-project">Проект: —</span>
+        </div>
+        <form id="chat-form" class="chat-form">
+          <textarea id="chat-input" rows="1" aria-label="Сообщение TaskBot AI" title="Перетащи сюда скриншот или вставь его через ⌘V" enterkeyhint="send" placeholder="Например: закрепи ссылку https://example.com" disabled></textarea>
+          <button type="button" class="icon" id="chat-mic" title="Записать голосовое сообщение" aria-label="Записать голосовое сообщение" disabled><span data-icon="mic"></span></button>
+          <button type="submit" class="icon primary" id="chat-send" title="Отправить · Enter" aria-label="Отправить" disabled><span data-icon="send"></span></button>
+        </form>
+        <div class="chat-images" id="chat-draft-images" aria-label="Прикреплённые изображения"></div>
+        <div class="chat-voice" id="chat-voice" hidden>
+          <button type="button" id="chat-stop" class="primary"><span data-icon="stop"></span><span id="chat-stop-label">Стоп и отправить</span></button>
+          <button type="button" id="chat-cancel" class="ghost">Отменить</button>
+        </div>
+        <p id="chat-status" class="chat-status muted small" role="status" hidden></p>
+        <details class="chat-history" id="chat-history">
+          <summary class="small">История</summary>
+          <div class="chat-lines" id="chat-lines" aria-live="polite"></div>
+        </details>
+      </section>
+      <div class="linker" id="adopt-box" hidden></div>
+      <form class="card edit" id="add-form" hidden>
+        <h2 class="h">Новая задача <span class="r muted" id="add-proj"></span></h2>
+        <label class="fld"><span class="h">Задача</span><input id="add-title" placeholder="Что сделать"></label>
+        <label class="fld"><span class="h">Детали</span><textarea id="add-details" placeholder="Детали, ключ карточки, номер PR"></textarea></label>
+        <label class="fld"><span class="h">Срок</span><input id="add-due" placeholder="Необязательно"></label>
+        <div class="btns"><button type="submit" class="primary">Добавить</button><button type="button" class="ghost" id="add-cancel">Отмена</button></div>
+      </form>
+      <section class="list" aria-label="Список задач">
+        <ul class="rows" id="tasks">
+          <li class="sk"><span style="width:58%"></span><span style="width:84%"></span></li>
+          <li class="sk"><span style="width:42%"></span><span style="width:70%"></span></li>
+          <li class="sk"><span style="width:66%"></span><span style="width:52%"></span></li>
+        </ul>
+      </section>
+    </section>
+
+    <aside class="col" aria-label="Бот, PR и ссылки">
+      <section class="card" aria-label="Бот">
+        <h2 class="h">Бот <span class="r mono" id="bot-pid"></span></h2>
+        <div class="botrow">
+          <span class="dot" id="bot-dot"></span>
+          <span class="bstate" id="bot-label">…</span>
+          <button type="button" id="bot-toggle" hidden></button>
+          <button type="button" class="icon" id="bot-restart" aria-label="Перезапустить бота" title="Перезапустить бота" disabled><span data-icon="refresh"></span></button>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="notifications-heading" id="notifications-panel" hidden>
+        <div class="notice-heading">
+          <h2 class="h" id="notifications-heading">Уведомления <span class="n" id="n-notifications" aria-live="polite"></span></h2>
+          <button class="ghost small" type="button" id="notifications-read-all" hidden>Прочитать все</button>
+        </div>
+        <div id="notifications-list"></div>
+        <details class="notice-settings">
+          <summary class="small">Каналы</summary>
+          <div class="notice-settings-body small">
+            <div class="muted">Панель TaskBot включена всегда</div>
+            <label><input type="checkbox" id="notifications-macos">Баннеры macOS</label>
+            <div class="muted">Нажатие на баннер открывает iTerm2</div>
+            <label><input type="checkbox" id="notifications-telegram">Telegram</label>
+            <div id="notifications-setup"></div>
+            <button class="ghost small" type="button" id="notifications-test">Показать тестовый баннер</button>
+          </div>
+        </details>
+      </section>
+
+      <section class="card" aria-label="Активные пинги">
+        <h2 class="h">Активные пинги <span class="n" id="n-pings"></span></h2>
+        <div id="pings"></div>
+      </section>
+
+      <section class="card" aria-label="Мои открытые PR">
+        <h2 class="h">Открытые PR <span class="n" id="n-prs"></span></h2>
+        <div class="prs" id="prs"></div>
+      </section>
+
+      <section class="card" id="quick-links-card" aria-label="Быстрые ссылки" hidden>
+        <h2 class="h">Быстрые ссылки <button type="button" class="link r" id="links-edit-btn" hidden>изменить</button></h2>
+        <div class="qls" id="quick-links"></div>
+        <div class="links-edit" id="links-edit" hidden></div>
+      </section>
+    </aside>
+  </div>
+
+</main>
+
+<div class="pop" id="theme-pop" role="dialog" aria-label="Тема" hidden></div>
+
+<dialog class="confirm" id="confirm" aria-labelledby="cf-title" aria-describedby="cf-text">
+  <form method="dialog">
+    <div class="cf-head"><span data-icon="warn"></span><strong id="cf-title"></strong></div>
+    <p class="cf-text" id="cf-text"></p>
+    <div class="btns end cf-btns">
+      <button value="cancel" class="ghost" id="cf-cancel" autofocus>Отмена</button>
+      <button value="ok" id="cf-ok"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="confirm chat-image-dialog" id="chat-image-dialog" aria-labelledby="chat-image-title">
+  <div class="cf-head">
+    <strong id="chat-image-title"></strong>
+    <form method="dialog"><button type="submit" class="icon ghost" aria-label="Закрыть" autofocus><span data-icon="close"></span></button></form>
+  </div>
+  <img id="chat-full-image" alt="">
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+// Всё, что пришло из Telegram/Codex, выводим только через textContent — никакого innerHTML с данными
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('aria-') || k.startsWith('data-') || k === 'role') n.setAttribute(k, v);
+    else n[k] = v;
+  }
+  children.flat().forEach((c) => c != null && c !== false && n.append(c));
+  return n;
+};
+
+// Иконки 16×16, линия 1.6. Строка — контур, {fill} — закрашенная часть
+const ICONS = {
+  check: 'm3.5 8.5 3 3 6-7',
+  'check-circle': ['M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2Z', 'm5.5 8.2 1.8 1.8 3.3-3.8'],
+  merge: ['M4 5.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm0 8a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm8-4a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z', 'M4 5.5v5M4 5.5A2.5 2.5 0 0 0 6.5 8h4'],
+  close: 'm4 4 8 8M12 4l-8 8',
+  plus: 'M8 3.2v9.6M3.2 8h9.6',
+  search: ['M7 2.8a4.2 4.2 0 1 0 0 8.4 4.2 4.2 0 0 0 0-8.4Z', 'm10.2 10.2 3.3 3.3'],
+  refresh: ['M13.2 8a5.2 5.2 0 1 1-1.6-3.8', 'M13.2 2.6v3.2H10'],
+  theme: ['M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z', { fill: 'M8 2.5a5.5 5.5 0 0 1 0 11Z' }],
+  chev: 'm6 3.5 4.5 4.5L6 12.5',
+  trash: ['M3 4.5h10', 'M6.5 4.5V3a.5.5 0 0 1 .5-.5h2a.5.5 0 0 1 .5.5v1.5', 'm4.5 4.5.6 8.2a1 1 0 0 0 1 .8h3.8a1 1 0 0 0 1-.8l.6-8.2', 'M6.8 7v4M9.2 7v4'],
+  terminal: ['M4.5 3h7A1.5 1.5 0 0 1 13 4.5v7a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 11.5v-7A1.5 1.5 0 0 1 4.5 3Z', 'm5.6 6.4 2 1.6-2 1.6', 'M8.8 10.2h1.8'],
+  compact: 'M6.5 2.5v4h-4M9.5 13.5v-4h4',
+  link: ['M6.9 9.1a2.6 2.6 0 0 0 3.7 0l2.2-2.2a2.6 2.6 0 0 0-3.7-3.7l-.7.7', 'M9.1 6.9a2.6 2.6 0 0 0-3.7 0L3.2 9.1a2.6 2.6 0 0 0 3.7 3.7l.7-.7'],
+  edit: ['M10.6 2.9a1.5 1.5 0 0 1 2.1 2.1L5.7 12 2.8 12.7l.7-2.9Z', 'm9.5 4 2.1 2.1'],
+  power: ['M8 2.2v5.3', 'M4.9 4.4a4.9 4.9 0 1 0 6.2 0'],
+  ext: 'M9.5 2.5h4v4M13.5 2.5 8 8M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3',
+  clock: ['M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z', 'M8 5v3.2l2 1.2'],
+  warn: 'M8 2.5 14 13H2L8 2.5ZM8 6.5v3M8 11.3v.2',
+  star: 'm8 2.3 1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 11l-3.4 1.8.7-3.8-2.8-2.7 3.8-.5Z',
+  undo: ['m5.5 3.2-3 3 3 3', 'M2.5 6.2h6.8a3.6 3.6 0 0 1 0 7.2H7.5'],
+  mic: ['M5.7 4a2.3 2.3 0 0 1 4.6 0v3a2.3 2.3 0 0 1-4.6 0Z', 'M3.5 7a4.5 4.5 0 0 0 9 0M8 11.5v2.8M6 14.3h4'],
+  send: 'M2.2 7.2 14 2l-4.6 12-2.2-5-5-1.8ZM7.2 9 14 2',
+  stop: 'M5 5h6v6H5Z',
+};
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function icon(name, cls = '') {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  for (const part of [].concat(ICONS[name])) {
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', part.fill || part);
+    if (part.fill) p.setAttribute('class', 'fill');
+    svg.append(p);
+  }
+  const span = el('span', { className: ('ico ' + cls).trim() }, svg);
+  span.setAttribute('aria-hidden', 'true');
+  return span;
+}
+// Кнопка-иконка: подпись только в подсказке и aria-label
+const iconBtn = (name, label, onclick, cls = '') =>
+  el('button', { type: 'button', className: ('icon ghost ' + cls).trim(), title: label, 'aria-label': label, onclick }, icon(name));
+const safeUrl = (u) => /^(https?:|tg:)/i.test(u) ? u : '#';
+// Текст с кликабельными http(s)-ссылками, без innerHTML
+const linkify = (text) => text.split(/(https?:\/\/(?:[^\s()]|\([^\s()]*\))+(?<![.,;:!?]))/g).map((part, i) =>
+  i % 2 ? el('a', { href: part, target: '_blank', rel: 'noopener', textContent: part, onclick: (e) => e.stopPropagation() }) : part);
+const fmtDate = (ts) => ts ? new Date(ts * 1000).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) : '';
+
+const FILTERS = ['open', 'closed', 'all'];
+let state = { tasks: [], projects: [], worktrees: {}, quick_links: [], telegram_link: null, prs: [], bot: {}, hub_desk: false, hub_choices: {} };
+let tab = 'open';
+try { const s = localStorage.getItem('tab'); if (FILTERS.includes(s)) tab = s; } catch {}
+const terminalKey = 'taskbot.terminal';
+const terminalNames = { iterm: 'iTerm2', orca: 'Orca' };
+let savedTerminal;
+try { savedTerminal = localStorage.getItem(terminalKey); } catch {}
+// Встроенный браузер iTerm2 представляется Safari. Проверяем также объекты его веб-плагина.
+function terminalHost() {
+  if (/\bOrca\//i.test(navigator.userAgent)) return 'orca';
+  if (/\biTerm2?\b/i.test(navigator.userAgent) || 'iTermNotificationHandler' in window
+      || 'iTermGeolocationHandler' in window || 'iTerm2AudioMuting' in window) return 'iterm';
+  return null;
+}
+const linkedTerminal = new URLSearchParams(location.search).get('terminal');
+let agentTerminal = terminalHost()
+  || (Object.hasOwn(terminalNames, linkedTerminal) && linkedTerminal)
+  || (Object.hasOwn(terminalNames, savedTerminal) && savedTerminal)
+  || 'orca';
+let terminalEpoch = 0;
+const terminalPath = (path) => agentTerminal === 'iterm' ? path + '?terminal=iterm' : path;
+function saveTerminal() {
+  if (terminalHost()) return;
+  try { localStorage.setItem(terminalKey, agentTerminal); } catch {}
+}
+
+let editing = null;       // id задачи в режиме правки — автообновление её не трогает
+const expanded = new Set(); // задачи, где длинное описание развернули: список перерисовывается на каждом обновлении
+let linking = null;       // {id, items} — выбор открытой вкладки агента для привязки
+let busy = new Set();     // задачи, у которых сейчас запускается агент
+let draft = null;         // несохранённый текст формы правки: переживает перерисовку списка
+let adding = false;       // задача уже отправляется: второй Enter не создаст дубль
+// Выбранный проект ('' = все) у каждой вкладки свой и живёт в её адресе: панель открыта в нескольких окнах Orca,
+// выбор в одном не должен менять другое, а F5 и восстановление вкладки — сбрасывать его. Orca запоминает адрес и после replaceState
+let project = new URLSearchParams(location.search).get('project');
+// новая вкладка без проекта в адресе начинает с последнего выбора в любой вкладке
+if (project === null) try { project = localStorage.getItem('project'); } catch {}
+function pinProject() {
+  const q = new URLSearchParams(location.search);
+  if (q.get('project') === project) return;
+  q.set('project', project);
+  history.replaceState(history.state, '', '?' + q + location.hash);
+}
+let online = true;        // ответил ли сервер на последний опрос
+let stateSig = '';        // слепок последнего ответа: опрос не перерисовывает то, что не изменилось
+let loaded = false;
+
+window.taskbotSetupRequest = (module) => module === undefined
+  ? api('/api/setup')
+  : api('/api/setup/' + encodeURIComponent(module), {
+      terminal: agentTerminal === 'iterm' ? 'iterm' : 'terminal',
+    });
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    let msg = text; try { msg = JSON.parse(text).error || text; } catch {}
+    throw new Error(msg);
+  }
+  return res.json();
+}
+
+function toast(text, kind = '') {
+  const t = $('toast'); t.textContent = text; t.className = 'toast ' + kind;
+  void t.offsetWidth; // перезапускаем переход, если предыдущий тост ещё виден
+  t.classList.add('show');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), kind === 'bad' ? 4200 : 1800);
+}
+
+// Свой диалог вместо confirm(): родное окно выбивается из темы и блокирует страницу
+function confirmDialog({ title, text = '', ok, danger = false }) {
+  const d = $('confirm');
+  $('cf-title').textContent = title;
+  $('cf-text').textContent = text;
+  const okBtn = $('cf-ok');
+  okBtn.textContent = ok;
+  okBtn.className = danger ? 'danger' : 'primary';
+  return new Promise((resolve) => {
+    d.addEventListener('close', () => resolve(d.returnValue === 'ok'), { once: true });
+    d.returnValue = '';
+    d.showModal();
+  });
+}
+
+const pendingAuto = new Set();
+const pendingHub = new Set();
+let hubRequest = 0;
+let lastHubResponse = 0;
+let autoEpoch = 0;
+
+function taskFormsOpen() {
+  return editing !== null || linking !== null || !$('add-form').hidden || !$('links-edit').hidden;
+}
+
+function applyHubState(request, payload) {
+  if (request < lastHubResponse) return;
+  lastHubResponse = request;
+  const connected = payload.hub_desk === true;
+  const choices = connected ? (payload.hub_choices ?? {}) : {};
+  if (connected === state.hub_desk && JSON.stringify(choices) === JSON.stringify(state.hub_choices)) return;
+  state.hub_desk = connected;
+  state.hub_choices = choices;
+  for (const task of state.tasks) updateTaskHubButton(task);
+  renderStatus();
+}
+
+async function refresh(quiet = false) {
+  if (taskFormsOpen()) return;
+  const epoch = terminalEpoch, hubRead = ++hubRequest;
+  try {
+    const wasOnline = online;
+    const autoReadEpoch = autoEpoch;
+    const noticeEpoch = notificationEpoch;
+    const next = await api(terminalPath('/api/state'));
+    if (epoch !== terminalEpoch) return;
+    applyHubState(hubRead, next);
+    if (autoReadEpoch !== autoEpoch || taskFormsOpen()) return;
+    next.hub_desk = state.hub_desk;
+    next.hub_choices = state.hub_choices;
+    if (noticeEpoch !== notificationEpoch) {
+      next.notifications = state.notifications;
+      next.channels = state.channels;
+      next.pings = state.pings;
+    }
+    online = true;
+    const sig = JSON.stringify(next);
+    // опрос по таймеру молча выходит, если данные те же: фокус и наведение не сбрасываются.
+    // После обрыва связи перерисовываем всё: подписи «Панель не отвечает» сами не уйдут
+    if (quiet && loaded && wasOnline && sig === stateSig) return renderStatus();
+    state = next; stateSig = sig; loaded = true;
+    render();
+  } catch (e) {
+    if (epoch !== terminalEpoch) return;
+    online = false;
+    applyHubState(hubRead, {});
+    for (const task of state.tasks) updateTaskHubButton(task);
+    if (!loaded) renderLoadError();
+    renderStatus();
+  }
+}
+
+function render() {
+  if (!loaded) return;
+  if (project === null) project = state.current_project;
+  // выбранного проекта больше нет в списке: показываем все, а не пустой экран
+  if (project && !projectNames().includes(project)) project = '';
+  pinProject();
+  $('add-btn').disabled = false; // до первого ответа проект неизвестен — задачу добавлять рано
+  renderTabs(); renderProjects(); renderChat(); renderHub(); renderAdopt(); renderTasks(); renderBot(); renderNotifications(); renderPings(); renderPRs(); renderLinks(); renderStatus();
+  const open = state.tasks.filter((t) => t.status === 'open').length;
+  document.title = open ? `(${open}) TaskBot` : 'TaskBot';
+  $('tik-start').disabled = false;
+  window.dispatchEvent(new Event('taskbot:ready'));
+  if (document.body.classList.contains('boot')) setTimeout(() => document.body.classList.remove('boot'), 900);
+}
+
+// Чип бота в шапке: и «выключен», и «нет связи» видны, даже когда боковая колонка ушла вниз
+function renderStatus() {
+  $('hub-desk-btn').hidden = window.hubDesk === true || !online || state.hub_desk !== true;
+  const chip = $('h-bot'), on = !!state.bot.running;
+  chip.hidden = false;
+  chip.className = 'chip st meta ' + (!online ? 'bad' : on ? 'ok' : '');
+  chip.querySelector('.lbl').textContent = online ? 'бот' : 'панель';
+  chip.querySelector('b').textContent = !online ? 'нет связи' : on ? 'работает' : 'выключен';
+  // на узком экране от чипа остаётся точка — состояние читается из подсказки и подписи
+  chip.title = chip.ariaLabel = `${online ? 'Бот' : 'Панель'}: ${chip.querySelector('b').textContent}`;
+  if (!online) $('bot-label').textContent = 'Панель не отвечает';
+}
+
+function renderBot() {
+  const on = !!state.bot.running;
+  $('bot-dot').className = 'dot' + (on ? ' on' : '');
+  $('bot-label').textContent = on ? 'Работает' : 'Выключен';
+  $('bot-pid').textContent = on && state.bot.pid ? `PID ${state.bot.pid}` : '';
+  const toggle = $('bot-toggle');
+  toggle.hidden = false;
+  toggle.className = on ? '' : 'primary';
+  toggle.replaceChildren(icon('power'), on ? 'Выключить' : 'Включить');
+  $('bot-restart').disabled = !on;
+}
+
+function renderTabs() {
+  const scoped = state.tasks.filter((t) => !project || t.project === project);
+  const open = scoped.filter((t) => t.status === 'open').length;
+  const n = { open, closed: scoped.length - open, all: scoped.length };
+  document.querySelectorAll('#filters button').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
+    b.querySelector('.n').textContent = n[b.dataset.tab];
+  });
+}
+
+const projectNames = () => [...new Set([...state.projects, ...state.tasks.map((t) => t.project)])];
+
+let previousTerminal = null;
+window.addEventListener('taskbot:folder', ({detail}) => {
+  const {project: name, path, local} = detail;
+  terminalEpoch++;
+  if (!state.projects.includes(name)) state.projects.push(name);
+  if (local) {
+    state.local_projects = [...new Set([...(state.local_projects || []), name])];
+    state.worktrees[name] = [{name, path}];
+  }
+  renderProjects();
+  $('project').value = name;
+  $('project').dispatchEvent(new Event('change'));
+});
+function renderProjects() {
+  $('project-box').hidden = false;
+  const sel = $('project');
+  sel.replaceChildren(el('option', { value: '', textContent: 'Все проекты' }));
+  projectNames().forEach((n) => sel.append(el('option', { value: n, textContent: n })));
+  const choose = new Option('＋ Выбрать папку…', '/choose-folder');
+  choose.dataset.chooseFolder = '1';
+  sel.append(choose);
+  sel.value = project;
+  sel.dataset.path = state.worktrees[project]?.[0]?.path || '';
+  const local = !!state.local_projects?.includes(project);
+  $('agent-terminal').querySelector('[value="orca"]').disabled = local;
+  if (local && previousTerminal === null) previousTerminal = agentTerminal;
+  const terminal = local ? 'iterm' : previousTerminal || agentTerminal;
+  if (!local) previousTerminal = null;
+  if (terminal !== agentTerminal) {
+    agentTerminal = terminal;
+    $('agent-terminal').value = terminal;
+    terminalEpoch++;
+    state.tasks.forEach(t => { t.agent = null; });
+    void refresh();
+  }
+}
+
+const chats = new Map();
+const chatInput = $('chat-input');
+const chatImageTypes = ['image/png', 'image/jpeg', 'image/webp'];
+const chatMiB = 1024 ** 2;
+const chatImageLabel = (number) => `[Image #${number}]`;
+let displayedDraftImages = null;
+let displayedImageBusy = null;
+const dictationHint = 'На macOS: включи «Диктовку» в настройках клавиатуры и используй её в поле ввода.';
+let chatScope = null;
+let chatOperation = null;
+let displayedChat = null;
+let displayedHistory = null;
+
+function resizeChatInput() {
+  chatInput.style.height = 'auto';
+  chatInput.style.height = (chatInput.scrollHeight + 2) + 'px';
+}
+
+function renderChat() {
+  const name = loaded ? (project || state.current_project) : '';
+  if (name && !chats.has(name)) chats.set(name, { name, draft: '', images: [], history: [], status: '' });
+  chatScope = chats.get(name) || null;
+  if (displayedChat !== chatScope) {
+    displayedChat = chatScope;
+    $('chat-history').open = !!chatScope?.open;
+    chatInput.value = chatScope?.draft || '';
+    resizeChatInput();
+  }
+  $('chat-project').textContent = 'Проект: ' + (name || '—');
+  $('project').disabled = !!chatOperation;
+  chatInput.disabled = !chatScope;
+  chatInput.readOnly = !!chatOperation;
+  $('chat-mic').disabled = !chatScope || !!chatOperation;
+  $('chat-send').disabled = !chatScope || !!chatOperation || (!chatInput.value.trim() && !chatScope.images.length);
+  renderDraftImages();
+  $('chat-history').hidden = !chatScope;
+  const voice = chatOperation?.voice;
+  $('chat-voice').hidden = !(voice && ['permission', 'recording', 'limit'].includes(voice.phase));
+  $('chat-stop').disabled = !voice || voice.phase === 'permission';
+  $('chat-stop-label').textContent = voice?.phase === 'limit' ? 'Отправить запись' : 'Стоп и отправить';
+  const status = $('chat-status');
+  status.textContent = chatScope?.status || '';
+  status.hidden = !status.textContent;
+  status.classList.toggle('error', !!chatScope?.error);
+  renderChatHistory();
+}
+
+function chatStatus(scope, message, error = false) {
+  scope.status = message;
+  scope.error = error;
+  renderChat();
+}
+
+async function revealChatTask(id) {
+  await refresh();
+  const task = state.tasks.find((item) => String(item.id) === String(id));
+  if (!task || (project && task.project !== project)) return toast('Задача недоступна в выбранном проекте', 'bad');
+  $('search').value = '';
+  if (tab !== 'all') tab = task.status === 'open' ? 'open' : 'closed';
+  render();
+  const row = $('tasks').querySelector(`[data-id="${CSS.escape(String(id))}"]`);
+  if (row) {
+    row.tabIndex = -1;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: 'center' });
+  }
+}
+
+function showChatImage(url, label) {
+  const dialog = $('chat-image-dialog');
+  $('chat-image-title').textContent = label;
+  $('chat-full-image').src = url;
+  if (!dialog.open) dialog.showModal();
+}
+
+function chatImageList(images, remove) {
+  return images.flatMap(({ url, name }, index) => {
+    // В истории и задаче принимаем только локальные ссылки, в черновике — растровые data URL.
+    const draft = !!remove;
+    const valid = draft ? /^data:image\/(?:png|jpeg|webp);base64,/.test(url)
+      : typeof url === 'string' && url.startsWith('/api/');
+    if (!valid) return [];
+    const label = chatImageLabel(index + 1);
+    return el('div', { className: 'chat-image' },
+      el('button', { type: 'button', className: 'chat-image-preview',
+        title: name || `Открыть ${label}`, 'aria-label': `Открыть ${label}`,
+        onclick: () => showChatImage(url, label),
+      }, el('img', { src: url, alt: '', loading: 'lazy' }), label),
+      draft && el('button', {
+        type: 'button', className: 'icon ghost', disabled: !!chatOperation,
+        title: `Удалить ${label}`, 'aria-label': `Удалить ${label}`, onclick: () => remove(index),
+      }, icon('close')));
+  });
+}
+
+function renderDraftImages() {
+  const images = chatScope?.images;
+  const busy = !!chatOperation;
+  if (displayedDraftImages === images && displayedImageBusy === busy) return;
+  displayedDraftImages = images;
+  displayedImageBusy = busy;
+  $('chat-draft-images').replaceChildren(...chatImageList(images || [], removeChatImage));
+}
+
+function removeChatImage(index) {
+  if (!chatScope || chatOperation) return;
+  const number = index + 1;
+  chatScope.images = chatScope.images.filter((_, pos) => pos !== index);
+  chatScope.draft = chatScope.draft.replace(/\[Image #(\d+)\]/g, (marker, digits) => {
+    const current = Number(digits);
+    if (current === number) return '';
+    return current > number && current <= chatScope.images.length + 1
+      ? chatImageLabel(current - 1) : marker;
+  });
+  chatInput.value = chatScope.draft;
+  resizeChatInput();
+  renderChat();
+  chatInput.focus();
+}
+
+async function attachChatImages(fileList, dropped = false) {
+  if (!chatScope || chatOperation) return;
+  const files = Array.from(fileList);
+  if (!files.length) return;
+  const scope = chatScope;
+  const start = dropped ? scope.draft.length : chatInput.selectionStart;
+  const end = dropped ? start : chatInput.selectionEnd;
+  if (files.some((file) => !chatImageTypes.includes(file.type))) {
+    return chatStatus(scope, 'Поддерживаются PNG, JPEG и WebP.', true);
+  }
+  const totalSize = [...scope.images, ...files].reduce((total, item) => total + item.size, 0);
+  if (scope.images.length + files.length > 6 || files.some((file) => !file.size || file.size > 10 * chatMiB)
+      || totalSize > 20 * chatMiB) {
+    return chatStatus(scope, 'Прикрепи до 6 изображений, до 10 МБ каждое и до 20 МБ суммарно.', true);
+  }
+  chatOperation = { scope };
+  chatStatus(scope, 'Добавляю изображения…');
+  try {
+    const images = await Promise.all(files.map(async (file) => ({
+      name: file.name, size: file.size, url: await chatDataURL(file),
+    })));
+    const before = scope.draft.slice(0, start);
+    const after = scope.draft.slice(end);
+    const labels = images.map((_, index) => chatImageLabel(scope.images.length + index + 1)).join(' ');
+    const insert = (before && /\S$/.test(before) ? ' ' : '') + labels + (after && /^\S/.test(after) ? ' ' : '');
+    scope.images = [...scope.images, ...images];
+    scope.draft = before + insert + after;
+    if (scope === chatScope) {
+      chatInput.value = scope.draft;
+      chatInput.setSelectionRange(start + insert.length, start + insert.length);
+      resizeChatInput();
+    }
+    chatStatus(scope, '');
+  } catch {
+    chatStatus(scope, 'Не удалось прочитать изображения.', true);
+  } finally {
+    chatOperation = null;
+    renderChat();
+    if (scope === chatScope) chatInput.focus();
+  }
+}
+
+function renderChatHistory() {
+  const box = $('chat-lines');
+  const status = chatScope?.historyStatus || '';
+  if (displayedHistory === chatScope?.history && box.dataset.status === status) return;
+  displayedHistory = chatScope?.history;
+  box.dataset.status = status;
+  const lines = (chatScope?.history || []).map((entry) => el('article', { className: 'chat-line' },
+    el('p', { className: 'muted', textContent: entry.text }),
+    el('div', { className: 'chat-images' }, chatImageList(entry.images || [])),
+    el('p', { textContent: entry.reply }),
+    (entry.tasks || []).map((task) => el('button', {
+      type: 'button', className: 'link chat-task', title: task.action || 'Показать задачу',
+      textContent: `#${task.id} · ${task.title}`, onclick: () => revealChatTask(task.id),
+    }))));
+  if (status) lines.push(el('p', { className: 'muted small', textContent: status }));
+  if (!lines.length) lines.push(el('p', { className: 'muted small', textContent: 'История пока пуста' }));
+  box.replaceChildren(...lines);
+  if ($('chat-history').open) box.scrollTop = box.scrollHeight;
+}
+
+async function chatRequest(path, args) {
+  const response = await api(path, args);
+  if (response.error) throw new Error(response.error);
+  return response;
+}
+
+async function loadChatHistory(scope) {
+  const ticket = Symbol();
+  scope.historyTicket = ticket;
+  scope.historyStatus = 'Загружаю историю…';
+  renderChatHistory();
+  try {
+    const response = await chatRequest('/api/chat?project=' + encodeURIComponent(scope.name));
+    if (scope.historyTicket !== ticket) return;
+    scope.history = response.history;
+    scope.historyStatus = '';
+  } catch (error) {
+    if (scope.historyTicket !== ticket) return;
+    scope.historyStatus = 'История недоступна. ' + error.message;
+  }
+  if (chatScope === scope) renderChatHistory();
+}
+
+async function sendChat(scope) {
+  const text = scope.draft.trim();
+  chatStatus(scope, 'Отправляю…');
+  try {
+    if (scope.request?.text !== text || scope.requestImages !== scope.images) {
+      scope.request = { text, request_id: crypto.randomUUID(), images: scope.images.map(({ url }) => url) };
+      scope.requestImages = scope.images;
+    }
+    const response = await chatRequest('/api/chat', { project: scope.name, ...scope.request });
+    scope.draft = '';
+    scope.images = [];
+    scope.requestImages = null;
+    scope.request = null;
+    if (chatScope === scope) {
+      chatInput.value = '';
+      resizeChatInput();
+      $('chat-history').open = true;
+    }
+    scope.open = true;
+    scope.history = [...scope.history, response];
+    scope.historyStatus = '';
+    chatStatus(scope, '');
+    void loadChatHistory(scope);
+    void refresh();
+  } catch (error) {
+    chatStatus(scope, 'Не удалось отправить. ' + error.message, true);
+  } finally {
+    chatOperation = null;
+    renderChat();
+  }
+}
+
+function closeChatMic(voice) {
+  clearTimeout(voice.timer);
+  voice.stream?.getTracks().forEach((track) => track.stop());
+}
+
+function cancelChatVoice(message = 'Запись отменена.', error = false) {
+  if (!chatOperation?.voice) return;
+  const { scope, voice } = chatOperation;
+  chatOperation = null;
+  clearTimeout(voice.timer);
+  if (voice.recorder?.state === 'recording') voice.recorder.stop();
+  closeChatMic(voice);
+  chatStatus(scope, message, error);
+}
+
+function chatDataURL(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function submitChatVoice(operation) {
+  if (chatOperation !== operation) return;
+  const { scope, voice } = operation;
+  voice.phase = 'transcribing';
+  chatStatus(scope, 'Распознаю запись…');
+  try {
+    const blob = new Blob(voice.chunks, { type: voice.recorder.mimeType });
+    if (!blob.size) throw new Error('Запись пуста.');
+    const audio = (await chatDataURL(blob)).split(',')[1];
+    const { text } = await chatRequest('/api/chat/audio', { audio });
+    if (!text?.trim()) throw new Error('Речь не распознана.');
+    scope.draft = [scope.draft.trim(), text.trim()].filter(Boolean).join('\n');
+    if (scope === chatScope) {
+      chatInput.value = scope.draft;
+      resizeChatInput();
+    }
+    await sendChat(scope);
+  } catch (error) {
+    chatOperation = null;
+    chatStatus(scope, `Не удалось распознать запись. ${error.message} ${dictationHint}`, true);
+  }
+}
+
+async function startChatVoice() {
+  if (!chatScope || chatOperation) return;
+  const scope = chatScope;
+  const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg'];
+  const mimeType = window.MediaRecorder && types.find((type) => MediaRecorder.isTypeSupported(type));
+  if (!mimeType || !navigator.mediaDevices?.getUserMedia) {
+    return chatStatus(scope, 'Микрофон недоступен. ' + dictationHint, true);
+  }
+  const voice = { phase: 'permission', chunks: [] };
+  const operation = { scope, voice };
+  chatOperation = operation;
+  chatStatus(scope, 'Жду разрешения на микрофон…');
+  try {
+    voice.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (chatOperation !== operation) return closeChatMic(voice);
+    const recorder = voice.recorder = new MediaRecorder(voice.stream, { mimeType });
+    recorder.ondataavailable = (event) => { if (event.data.size) voice.chunks.push(event.data); };
+    recorder.onerror = () => {
+      if (chatOperation === operation) cancelChatVoice('Не удалось записать звук. ' + dictationHint, true);
+    };
+    recorder.onstop = () => {
+      closeChatMic(voice);
+      if (chatOperation !== operation) return;
+      if (voice.phase === 'recording') {
+        voice.phase = 'limit';
+        chatStatus(scope, 'Запись завершена. Её можно отправить или отменить.');
+      } else if (voice.phase === 'stopping') void submitChatVoice(operation);
+    };
+    recorder.start();
+    voice.phase = 'recording';
+    voice.timer = setTimeout(() => {
+      if (recorder.state === 'recording') recorder.stop();
+    }, 90000);
+    chatStatus(scope, 'Идёт запись, до 90 с. Стоп распознает и сразу отправит сообщение.');
+  } catch (error) {
+    if (chatOperation === operation) cancelChatVoice('Микрофон недоступен. ' + dictationHint, true);
+  }
+}
+
+// --- оркестратор проекта ---
+let hubBusy = false;
+
+function renderHub() {
+  const btn = $('hub-btn');
+  // У «Все проекты» оркестратора нет: он один на проект
+  btn.hidden = !project || !!state.local_projects?.includes(project);
+  if (btn.hidden) return;
+  const a = state.hubs[project], alive = !!(a && a.alive), work = alive && a.activity === 'working', here = alive && !!a.here;
+  const doing = !alive ? 'закрыт' : work ? 'работает' : a.activity === 'waiting' ? 'ждёт твоего ответа' : 'открыт';
+  btn.className = (alive ? 'on' : '') + (work ? ' work' : '') + (here ? ' here' : '');
+  btn.disabled = hubBusy;
+  btn.setAttribute('aria-current', here ? 'true' : 'false');
+  btn.title = alive ? `Оркестратор ${project} ${doing}${here ? ' — ты сейчас здесь' : ''}\nВернуться к нему`
+    : a && a.session ? `Продолжить сессию оркестратора ${project}` : `Открыть оркестратора ${project} в основной копии`;
+  btn.ariaLabel = hubBusy ? 'Запускаю оркестратора' : `Оркестратор ${doing}${here ? ', ты здесь' : ''}`;
+  btn.replaceChildren(hubBusy ? el('i', { className: 'spin' }) : icon('terminal'), el('span', { className: 't', textContent: hubBusy ? 'Запуск…' : 'Оркестратор' }));
+}
+
+async function openHub() {
+  const a = state.hubs[project];
+  if (a && a.alive) { markHere(null); a.here = true; }
+  else hubBusy = true;
+  renderHub();
+  try {
+    const r = await api('/api/hub', { project });
+    hubBusy = false;
+    if (r.action === 'switched') return;
+    toast({ migrated: 'Открыт Codex с перепиской прежней сессии Claude', missing_history: 'Архив не найден. Codex открыт с доступным описанием', resumed: 'Продолжил сессию оркестратора в новой вкладке', started: 'Оркестратор открыт в Orca' }[r.action]);
+  } catch (e) { toast(e.message, 'bad'); }
+  hubBusy = false; renderHub(); refresh();
+}
+
+// --- забрать открытые сессии проекта в панель: первое нажатие показывает, второе выполняет ---
+let adopt = null;         // показанный план { project, items }
+let adoptBusy = false;
+
+function renderAdopt() {
+  const btn = $('adopt-btn'), box = $('adopt-box'), ready = !!adopt && adopt.project === project;
+  btn.hidden = !state.adopt_projects.includes(project);
+  box.hidden = !ready;
+  btn.className = ready ? 'primary' : '';
+  btn.disabled = adoptBusy;
+  btn.title = ready ? 'Нажми ещё раз, чтобы выполнить то, что показано в списке' : 'Показать, какие открытые сессии Codex можно забрать в панель. Пока ничего не меняет';
+  btn.ariaLabel = ready ? `Подтвердить: забрать сессий ${adopt.items.length}` : 'Забрать сессии';
+  btn.replaceChildren(adoptBusy ? el('i', { className: 'spin' }) : icon('link'),
+    el('span', { className: 't', textContent: ready ? `Подтвердить: ${adopt.items.length}` : 'Забрать сессии' }));
+  if (!ready) return;
+  const list = el('ul', {});
+  adopt.items.forEach((i) => list.append(el('li', { textContent: `«${i.title}» (${i.folder}): ` + (i.task_id ? `привяжу к карточке #${i.task_id} «${i.task_title}»` : 'заведу новую карточку') })));
+  box.replaceChildren(
+    el('p', { className: 'small', textContent: 'Нажми кнопку ещё раз, и будет так:' }),
+    list,
+    el('p', { className: 'muted small', textContent: 'Вкладки и копии не создаю, ничего не закрываю, в сессии не пишу.' }),
+    el('div', { className: 'btns' }, el('button', { type: 'button', className: 'ghost', textContent: 'Отмена', onclick: () => { adopt = null; renderAdopt(); } })));
+}
+
+async function adoptClick() {
+  adoptBusy = true; renderAdopt();
+  try {
+    if (!adopt || adopt.project !== project) {
+      const { items } = await api(`/api/adopt?project=${encodeURIComponent(project)}`);
+      if (items.length) adopt = { project, items };
+      else toast('Забирать нечего: все открытые сессии уже в панели');
+    } else {
+      const r = await api('/api/adopt', { project, tabs: adopt.items.map((i) => i.tab) });
+      adopt = null;
+      toast(`Привязал: ${r.linked}, новых карточек: ${r.created}`);
+      refresh();
+    }
+  } catch (e) { toast(e.message, 'bad'); }
+  adoptBusy = false; renderAdopt();
+}
+
+function renderLoadError() {
+  $('tasks').replaceChildren(el('li', { className: 'empty' }, icon('warn', 'big'), el('p', { textContent: 'Панель не отвечает' }),
+    el('button', { type: 'button', textContent: 'Повторить', onclick: () => refresh() })));
+}
+
+function renderTasks() {
+  const q = $('search').value.trim().toLowerCase();
+  const list = state.tasks.filter((t) =>
+    (!project || t.project === project) &&
+    (tab === 'all' || (tab === 'open' ? t.status === 'open' : t.status !== 'open')) &&
+    (!q || `${t.id} ${t.title} ${t.details} ${t.due} ${t.card}`.toLowerCase().includes(q)));
+  // Задача, которую правят или к которой выбирают агента, ушла из списка (сменили фильтр): иначе автообновление встало бы насовсем
+  if (editing !== null && !list.some((t) => t.id === editing)) editing = null;
+  if (linking !== null && !list.some((t) => t.id === linking.id)) linking = null;
+  const box = $('tasks');
+  const focusedSwitch = document.activeElement?.closest('.task-switch');
+  const focusedTask = focusedSwitch?.closest('.task')?.dataset.id;
+  box.replaceChildren();
+  if (!list.length) {
+    box.append(el('li', { className: 'empty' }, icon(q ? 'search' : 'check-circle', 'big'),
+      el('p', { textContent: q ? 'Ничего не нашлось' : tab === 'closed' ? 'Закрытых задач нет' : 'Задач нет' })));
+    return;
+  }
+  list.forEach((t, i) => box.append(t.id === editing ? editView(t) : taskView(t, i)));
+  if (focusedTask) {
+    const selector = focusedSwitch.classList.contains('task-hub') ? '.task-hub' : '.task-auto';
+    box.querySelector(`.task[data-id="${focusedTask}"] ${selector}`)?.focus();
+  }
+  fitDetails();
+}
+
+// Влезло ли описание в 10 строк, видно только после раскладки: кнопку показываем, лишь когда текст правда обрезан
+function fitDetail(id, details, more) {
+  details.classList.add('clamp');
+  const long = details.scrollHeight > details.clientHeight + 1;
+  details.classList.toggle('clamp', long && !expanded.has(id));
+  more.hidden = !long;
+  more.textContent = expanded.has(id) ? 'Свернуть' : 'Показать полностью';
+}
+function fitDetails() {
+  document.querySelectorAll('#tasks .more').forEach((more) => fitDetail(+more.closest('.task').dataset.id, more.previousElementSibling, more));
+}
+function toggleDetails(id, details, more) {
+  if (!expanded.delete(id)) expanded.add(id);
+  fitDetail(id, details, more);
+  // свернули из конца длинного текста — карточка уехала вверх, возвращаем её начало на экран
+  const li = details.closest('.task');
+  if (li.getBoundingClientRect().top < 0) li.scrollIntoView({ block: 'start' });
+}
+
+function artifactLinks(items) {
+  return items.map((artifact) => el('a', {
+    className: 'chip artifact-chip', href: artifact.url, target: '_blank', rel: 'noopener',
+  }, icon('ext'), el('span', { className: 't', textContent: `Артефакт · ${artifact.label}` })));
+}
+
+function linkChip(link) {
+  const stateText = { OPEN: 'открыт', MERGED: 'смержен', CLOSED: 'закрыт' };
+  const stateDot = { OPEN: 'ok', MERGED: 'merged', CLOSED: 'closed' };
+  return el('a', {
+    className: 'chip mono' + (link.state ? ' line' : ''), href: safeUrl(link.url), target: '_blank', rel: 'noopener',
+    title: link.state ? `${link.label} — ${stateText[link.state] || link.state}` : link.label,
+  }, link.state ? el('i', { className: 'dot ' + (stateDot[link.state] || '') }) : null,
+  el('span', { className: 't', textContent: link.label }));
+}
+
+function taskLinkGroups(links) {
+  const cards = links.filter((link) => link.kind === 'card');
+  if (!cards.length) return el('div', { className: 'chips' }, links.map(linkChip));
+
+  const byCard = new Map(cards.map((card) => [card.card_key, []]));
+  const other = [];
+  for (const link of links) {
+    if (link.kind !== 'card') (byCard.get(link.card_key) || other).push(link);
+  }
+
+  const groups = el('ul', { className: 'card-groups', 'aria-label': 'Карточки и PR' },
+    cards.map((card) => el('li', { className: 'card-group' },
+      linkChip(card), el('div', { className: 'chips' }, byCard.get(card.card_key).map(linkChip)))));
+  if (other.length) {
+    groups.append(el('li', { className: 'card-group' },
+      el('span', { className: 'card-group-label', textContent: 'Другие PR' }),
+      el('div', { className: 'chips' }, other.map(linkChip))));
+  }
+  return groups;
+}
+
+function taskView(t, i) {
+  const closed = t.status !== 'open', done = t.status === 'done';
+  const head = el('div', { className: 'head' },
+    el('span', { className: 'task-id mono', textContent: `#${t.id}` }),
+    el('button', { type: 'button', className: 'task-title', textContent: t.title, title: 'Нажми, чтобы изменить', onclick: () => startEdit(t.id) }),
+    !project ? el('span', { className: 'chip line mono proj', textContent: t.project, title: 'Проект' }) : null,
+    t.due && !closed ? el('span', { className: 'chip hot', title: 'Срок' }, icon('clock'), t.due) : null,
+    closed ? el('span', { className: 'status' + (done ? ' ok' : '') }, icon(done ? 'check' : 'close'), `${done ? 'сделано' : 'убрано'} ${fmtDate(t.closed_at)}`.trim()) : null,
+  );
+  const details = t.details ? el('div', { className: 'details' }, linkify(t.details)) : null;
+  const more = details ? el('button', { type: 'button', className: 'link more', hidden: true, onclick: () => toggleDetails(t.id, details, more) }) : null;
+  const artifacts = el('div', { className: 'chips' }, artifactLinks(t.artifacts || []));
+  const images = el('div', { className: 'chat-images' }, chatImageList(t.images || []));
+  const related = taskLinkGroups(t.links);
+  const alive = !!(t.agent && t.agent.alive);
+  const inOrca = agentTerminal === 'orca';
+  // Все кнопки задачи всегда на виду: второстепенные слева, «Сделал» и «Агент» справа
+  const slot = () => el('span', { className: 'slot', 'aria-hidden': 'true' });
+  const secs = el('span', { className: 'secs' },
+    closed ? slot() : iconBtn('trash', 'Убрать', () => closeTask(t, 'dropped')),
+    iconBtn('edit', 'Изменить', () => startEdit(t.id)),
+    inOrca ? iconBtn('link', 'Привязать уже открытого агента Orca', () => openLinker(t)) : slot(),
+    iconBtn('refresh', 'Собрать ссылки: карточка и PR из задачи, сессии агента и GitHub', () => collectLinks(t.id)),
+    inOrca && alive ? iconBtn('compact', 'Сжать контекст агента (/compact)', () => compactAgent(t)) : slot());
+  const acts = el('div', { className: 'acts' }, secs,
+    el('button', { type: 'button', className: 'doneb', title: closed ? 'Вернуть в работу' : 'Задача сделана', onclick: () => (closed ? setStatus(t.id, 'open') : closeTask(t, 'done')) },
+      icon(closed ? 'undo' : 'check'), closed ? 'Вернуть' : 'Сделал'));
+  const li = el('li', { className: 'task' + (closed ? ' closed ' + t.status : ''), 'data-id': t.id },
+    el('div', { className: 'main' }, head, acts, t.worktree ? el('div', { className: 'tree mono', textContent: treeName(t.worktree), title: `Рабочая копия: ${t.worktree}` }) : null, artifacts, images, details, more, related, linking && linking.id === t.id ? linkerView(t) : null),
+    el('div', { className: 'agent-actions' }, agentButton(t), taskAutoButton(t), taskHubButton(t)));
+  li.style.setProperty('--i', Math.min(i, 10));
+  return li;
+}
+
+const treeName = (path) => path.split('/').pop();
+
+function taskHubChoice(task) {
+  const choice = state.hub_choices[task.id];
+  return online && state.hub_desk === true && task.status === 'open' && typeof choice === 'boolean'
+    ? choice : undefined;
+}
+
+function taskHubButton(task) {
+  const enabled = taskHubChoice(task);
+  if (enabled === undefined) return null;
+  const button = el('button', {
+    type: 'button', className: 'task-switch task-hub', role: 'switch',
+    'aria-label': `Доступ к Hub для задачи №${task.id}`,
+    title: 'Подключить задачу к Hub Desk',
+    onclick: () => saveTaskHub(task.id),
+  }, 'Hub', el('span', { className: 'track', 'aria-hidden': 'true' }));
+  renderTaskHubButton(button, task.id, enabled);
+  return button;
+}
+
+function renderTaskHubButton(button, id, enabled) {
+  const saving = pendingHub.has(id);
+  button.setAttribute('aria-checked', String(enabled));
+  button.setAttribute('aria-busy', String(saving));
+  button.setAttribute('aria-disabled', String(saving));
+}
+
+function updateTaskHubButton(task) {
+  const actions = document.querySelector(`.task[data-id="${task.id}"] .agent-actions`);
+  if (!actions) return;
+  const button = actions.querySelector('.task-hub');
+  const enabled = taskHubChoice(task);
+  if (enabled === undefined) button?.remove();
+  else if (button) renderTaskHubButton(button, task.id, enabled);
+  else actions.append(taskHubButton(task));
+}
+
+async function saveTaskHub(id) {
+  const task = state.tasks.find(item => item.id === id);
+  if (!task || pendingHub.has(id)) return;
+  const enabled = taskHubChoice(task);
+  if (enabled === undefined) return;
+  pendingHub.add(id);
+  updateTaskHubButton(task);
+  try {
+    const result = await api(`/api/tasks/${id}/hub`, {
+      enabled: !enabled, project: task.project, session_id: task.session_id ?? null,
+    });
+    if (result.ok !== true) throw new Error('Панель не подтвердила настройку Hub.');
+  } catch (error) {
+    toast(error.message, 'bad');
+  } finally {
+    lastHubResponse = ++hubRequest;
+    await refreshAgents();
+    pendingHub.delete(id);
+    const current = state.tasks.find(item => item.id === id);
+    if (current) updateTaskHubButton(current);
+  }
+}
+
+function taskAutoButton(task) {
+  const saving = pendingAuto.has(task.id);
+  const enabled = task.auto === true;
+  const title = task.session_id || task.agent?.alive
+    ? 'Auto применится при следующем запуске или восстановлении Codex. Открытая вкладка продолжит работу без изменений.'
+    : 'Добавлять инструкции TaskBot к задаче при запуске Codex.';
+  return el('button', {
+    type: 'button', className: 'task-switch task-auto', role: 'switch', title,
+    'aria-label': `Автоматизация задачи №${task.id}`, 'aria-checked': String(enabled),
+    'aria-busy': saving ? 'true' : null, 'aria-disabled': saving ? 'true' : null,
+    onclick: () => saveTaskAuto(task.id, !enabled),
+  }, 'Auto', el('span', { className: 'track', 'aria-hidden': 'true' }));
+}
+
+function updateTaskAutoButton(task) {
+  const old = document.querySelector(`.task[data-id="${task.id}"] .task-auto`);
+  if (!old) return;
+  const focused = document.activeElement === old;
+  const next = taskAutoButton(task);
+  old.replaceWith(next);
+  if (focused) next.focus();
+}
+
+async function saveTaskAuto(id, enabled) {
+  const task = state.tasks.find((item) => item.id === id);
+  if (!task || pendingAuto.has(id)) return;
+  pendingAuto.add(id);
+  updateTaskAutoButton(task);
+  try {
+    const saved = await api(`/api/tasks/${id}/auto`, { enabled });
+    if (typeof saved.auto !== 'boolean') throw new Error('Панель не подтвердила настройку Auto.');
+    autoEpoch++;
+    const current = state.tasks.find((item) => item.id === id);
+    if (current) current.auto = saved.auto;
+    if (task.session_id || task.agent?.alive) toast('Auto сохранён. Применится при следующем запуске или восстановлении Codex.');
+  } catch (error) {
+    toast(error.message, 'bad');
+  } finally {
+    pendingAuto.delete(id);
+    const current = state.tasks.find((item) => item.id === id);
+    if (current) updateTaskAutoButton(current);
+    refresh(true);
+  }
+}
+
+// --- агент задачи ---
+function agentButton(t) {
+  const a = t.agent, alive = !!(a && a.alive), wait = busy.has(t.id), sub = alive && a.subagents;
+  const terminalName = terminalNames[agentTerminal];
+  const work = alive && a.activity === 'working', here = alive && !!a.here;
+  const subText = sub ? `Субагентов сейчас: ${sub.running}, за сессию: ${sub.total}` : '';
+  const doing = !alive ? 'закрыт' : work ? 'работает' : a.activity === 'waiting' ? 'ждёт твоего ответа' : 'открыт';
+  return el('button', {
+    type: 'button', className: 'agent' + (alive ? ' on' : '') + (work ? ' work' : '') + (here ? ' here' : ''), disabled: wait,
+    'aria-current': here ? 'true' : null,
+    'aria-label': wait ? 'Запускаю агента' : `Агент ${doing}${here ? ', ты здесь' : ''}${sub && sub.running ? `, субагентов: ${sub.running}` : ''}`,
+    title: (alive ? `Агент ${doing}${here ? ' — ты сейчас здесь' : ''}\nВернуться к агенту: ${a.title || ''}`
+      : t.session_id ? `Продолжить работу по задаче в Codex (${terminalName})`
+      : `Открыть агента в ${terminalName} для ${t.worktree ? treeName(t.worktree) : t.project}`) + (subText ? `\n${subText}` : ''),
+    onclick: () => openAgent(t),
+  }, wait ? el('i', { className: 'spin' }) : icon('terminal'),
+  el('span', { textContent: wait ? 'Запуск…' : 'Агент' }),
+  sub && sub.running ? el('span', { className: 'sub', textContent: sub.running }) : null);
+}
+
+function linkerView(t) {
+  const box = el('div', { className: 'linker' },
+    el('p', { className: 'muted small', textContent: 'Открытые агенты в Orca — выбери, какой относится к задаче (звезда — похож по названию):' }));
+  if (!linking.items.length) box.append(el('p', { className: 'muted small', textContent: 'Свободных открытых агентов нет' }));
+  linking.items.forEach((c) => box.append(el('button', {
+    type: 'button', className: 'cand', onclick: () => linkAgent(t.id, c.handle),
+  }, el('span', { className: 'ct' }, c.match === 2 ? icon('star') : c.match === 1 ? el('i', { className: 'dot hollow' }) : null, el('b', { textContent: c.title })),
+  el('span', { className: 'muted small', textContent: `${c.folder}${c.preview ? ' — ' + c.preview : ''}` }))));
+  box.append(el('div', { className: 'btns' },
+    el('button', { type: 'button', className: 'primary', onclick: () => { linking = null; openAgent(t, true); } }, icon('terminal'), 'Открыть нового'),
+    t.agent ? el('button', { type: 'button', textContent: 'Отвязать', onclick: () => linkAgent(t.id, null) }) : null,
+    el('button', { type: 'button', className: 'ghost', textContent: 'Отмена', onclick: () => { linking = null; renderTasks(); refresh(); } })));
+  return box;
+}
+
+// Перерисовать одну кнопку «Агент», не трогая остальной список: фокус и наведение на карточках не сбрасываются
+function updateAgentButton(t) {
+  const old = document.querySelector(`.task[data-id="${t.id}"] > .agent-actions > .agent`);
+  if (!old) return;
+  const btn = agentButton(t), focused = document.activeElement === old;
+  old.replaceWith(btn);
+  if (focused) btn.focus();
+}
+
+// Отметка «ты здесь» переезжает сразу по клику, не дожидаясь ответа Orca
+let hereEpoch = 0;        // растёт с каждым кликом: ответ опроса, ушедшего до клика, отметку назад не вернёт
+function markHere(t) {
+  hereEpoch++;
+  if (agentTerminal === 'orca') state.tasks.forEach((x) => {
+    const here = x === t;
+    if (x.agent && x.agent.alive && !!x.agent.here !== here) { x.agent.here = here; updateAgentButton(x); }
+  });
+  Object.values(state.hubs).forEach((h) => { h.here = false; });
+  renderHub();
+}
+
+async function openAgent(t, forceNew = false) {
+  if (pendingAuto.has(t.id)) return toast('Сохраняю настройку Auto. Открой агента через секунду.');
+  if (pendingHub.has(t.id)) return toast('Сохраняю настройку Hub. Открой агента через секунду.');
+  const terminal = agentTerminal, epoch = terminalEpoch;
+  const terminalName = terminalNames[terminal];
+  const alive = t.agent && t.agent.alive;
+  if (!alive) { busy.add(t.id); renderTasks(); }
+  else if (!forceNew && terminal === 'orca') markHere(t);
+  try {
+    const r = await api(`/api/tasks/${t.id}/agent`, { terminal, ...(forceNew ? { new: true } : {}) });
+    busy.delete(t.id);
+    // Похожих агентов несколько — показываем выбор вместо того, чтобы открывать нового
+    if (r.action === 'choose' && epoch === terminalEpoch && terminal === 'orca') {
+      toast('Нашёл несколько похожих агентов в Orca');
+      updateAgentButton(t);
+      return openLinker(t);
+    }
+    const message = {
+      switched: terminal === 'iterm' ? 'Переключился на агента в iTerm2' : '',
+      found: `Переключился на открытого агента в ${terminalName}`,
+      migrated: `Открыл Codex в ${terminalName} с перепиской прежней сессии Claude`,
+      missing_history: `Архив не найден. Открыл Codex в ${terminalName} с доступным описанием`,
+      resumed: `Продолжил сессию Codex в ${terminalName}`,
+      started: `Новый агент открыт в ${terminalName}`,
+    }[r.action];
+    if (message) toast(message);
+  } catch (e) { toast(e.message, 'bad'); }
+  busy.delete(t.id);
+  const current = state.tasks.find((task) => task.id === t.id);
+  if (current) updateAgentButton(current);
+  refresh();
+}
+
+// Состояние агентов (работает, ты здесь) меняется чаще задач: опрашиваем его отдельно и чаще,
+// а перерисовываем только изменившиеся кнопки
+async function refreshAgents() {
+  if (!loaded || !online || document.hidden) return;
+  const epoch = hereEpoch, selected = terminalEpoch, hubRead = ++hubRequest;
+  let data;
+  try {
+    data = await api(terminalPath('/api/agents'));
+  } catch {
+    if (selected === terminalEpoch) applyHubState(hubRead, {});
+    return;
+  }
+  if (selected !== terminalEpoch) return;
+  applyHubState(hubRead, data);
+  if (epoch !== hereEpoch || taskFormsOpen()) return;
+  const { agents, hubs } = data;
+  if (JSON.stringify(hubs) !== JSON.stringify(state.hubs)) { state.hubs = hubs; renderHub(); }
+  let aliveChanged = false;
+  for (const t of state.tasks) {
+    const a = agents[t.id] ?? null;
+    if (JSON.stringify(a) === JSON.stringify(t.agent)) continue;
+    // Агент открылся или закрылся — меняются и кнопки карточки («Сжать контекст»): перерисуем список целиком
+    if (!!(a && a.alive) !== !!(t.agent && t.agent.alive)) aliveChanged = true;
+    t.agent = a;
+    if (!aliveChanged) updateAgentButton(t);
+  }
+  // Слепок — как у ответа /api/state: опрос задач не перерисует то, что уже показали
+  stateSig = JSON.stringify(state);
+  if (aliveChanged) renderTasks();
+}
+
+async function openLinker(t) {
+  if (agentTerminal !== 'orca') return;
+  const epoch = terminalEpoch;
+  try {
+    const { candidates } = await api(`/api/tasks/${t.id}/candidates`);
+    if (epoch !== terminalEpoch) return;
+    linking = { id: t.id, items: candidates };
+    renderTasks();
+  } catch (e) { if (epoch === terminalEpoch) toast(e.message, 'bad'); }
+}
+
+async function linkAgent(id, handle) {
+  if (agentTerminal !== 'orca') return;
+  const epoch = terminalEpoch;
+  try {
+    await api(`/api/tasks/${id}/link`, { handle });
+    toast(handle ? 'Агент привязан' : 'Отвязано');
+  } catch (e) { toast(e.message, 'bad'); }
+  if (epoch !== terminalEpoch) return;
+  linking = null; refresh();
+}
+
+async function collectLinks(taskId) {
+  const btn = $('collect-btn');
+  if (!taskId) { btn.classList.add('spinning'); btn.disabled = true; }
+  toast('Собираю ссылки…', 'quiet');
+  try {
+    const r = await api('/api/collect', taskId ? { task_id: taskId } : {});
+    const n = Object.values(r.report).reduce((a, x) => a + x.prs, 0);
+    toast(`Готово: PR — ${n}`);
+  } catch (e) { toast(e.message, 'bad'); }
+  btn.classList.remove('spinning'); btn.disabled = false;
+  refresh();
+}
+
+async function compactAgent(t) {
+  if (!await confirmDialog({ title: `Сжать контекст агента задачи #${t.id}?`, ok: 'Сжать' })) return;
+  try { await api(`/api/tasks/${t.id}/compact`, {}); toast('Отправил /compact агенту'); }
+  catch (e) { toast(e.message, 'bad'); }
+}
+
+// Выпадающий список в стиле полей; сам <select> нужен вызывающему за .value
+function selectBox(sel) { return el('span', { className: 'sel' }, sel, icon('chev', 'down')); }
+
+function projectSelect(value) {
+  const sel = el('select', {});
+  [...new Set([...state.projects, value])].forEach((n) => sel.append(el('option', { value: n, textContent: n })));
+  sel.value = value;
+  return sel;
+}
+
+// Рабочие копии проекта: основная первая и хранится пустой строкой; удалённую из Orca не подменяем молча
+function fillTrees(sel, proj, value) {
+  const trees = state.worktrees[proj] || [];
+  sel.replaceChildren(...trees.map((w, i) => el('option', { value: i ? w.path : '', textContent: i ? w.name : `${w.name} (основная)` })));
+  if (value && !trees.some((w) => w.path === value)) sel.append(el('option', { value, textContent: `${treeName(value)} (нет в Orca)` }));
+  sel.value = value;
+}
+
+const field = (label, control) => el('label', { className: 'fld' }, el('span', { className: 'h', textContent: label }), control);
+
+// Строка задачи по id: фокус возвращаем туда, откуда пользователь ушёл в форму
+const focusTask = (id) => {
+  const li = [...document.querySelectorAll('.task')].find((x) => x.dataset.id === String(id));
+  if (li) li.querySelector('.task-title').focus();
+};
+
+function artifactEditor(t) {
+  const links = el('div', { className: 'chips' }, artifactLinks(t.artifacts || []));
+  const path = el('input', {
+    placeholder: 'Например, docs/result.html',
+    autocomplete: 'off',
+    spellcheck: false,
+  });
+  const attach = el('button', {
+    type: 'button', className: 'ghost', textContent: 'Прикрепить HTML', disabled: true,
+    onclick: async () => {
+      const value = path.value.trim();
+      if (!value || attach.disabled) return;
+      attach.disabled = true;
+      path.disabled = true;
+      try {
+        const artifact = await api(`/api/tasks/${t.id}/artifacts`, { path: value });
+        t.artifacts = [...(t.artifacts || []).filter((entry) => entry.id !== artifact.id), artifact];
+        links.replaceChildren(...artifactLinks(t.artifacts));
+        path.value = '';
+        toast('Артефакт прикреплён');
+      } catch (e) {
+        toast(e.message, 'bad');
+      } finally {
+        path.disabled = false;
+        attach.disabled = !path.value.trim();
+        if (document.contains(path)) path.focus();
+      }
+    },
+  });
+  path.oninput = () => { attach.disabled = !path.value.trim(); };
+  path.onkeydown = (event) => {
+    if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey) {
+      event.preventDefault();
+      attach.click();
+    }
+  };
+  return el('div', { className: 'artifact-edit' },
+    field('Путь к личному HTML-артефакту', path),
+    el('div', { className: 'btns' }, attach),
+    links);
+}
+
+function editView(t) {
+  // Значения — из черновика: поиск, смена фильтра и перерисовка списка не должны стирать набранный текст
+  const d = draft && draft.id === t.id ? draft
+    : (draft = { id: t.id, title: t.title, details: t.details, due: t.due, project: t.project, worktree: t.worktree || '', card: t.card || '', session: t.session_id || '' });
+  const title = el('input', { value: d.title, oninput: () => { d.title = title.value; } });
+  const details = el('textarea', { value: d.details, oninput: () => { d.details = details.value; } });
+  const due = el('input', { value: d.due, oninput: () => { d.due = due.value; } });
+  const proj = projectSelect(d.project);
+  const tree = el('select', {});
+  tree.onchange = () => { d.worktree = tree.value; };
+  const treeField = field('Рабочая копия', selectBox(tree));
+  const showTrees = () => { fillTrees(tree, d.project, d.worktree); treeField.hidden = tree.options.length < 2; };
+  // У другого проекта свои копии: прежняя к нему не относится
+  proj.onchange = () => { d.project = proj.value; d.worktree = ''; showTrees(); };
+  showTrees();
+  const card = el('input', { value: d.card, placeholder: 'DEMO-123 (можно несколько через пробел)', oninput: () => { d.card = card.value; } });
+  const session = el('input', { value: d.session, placeholder: 'ID сессии Codex или прежней сессии Claude', oninput: () => { d.session = session.value; } });
+  let saving = false;
+  const leave = async () => { editing = null; draft = null; renderTasks(); await refresh(); focusTask(t.id); };
+  const save = async () => {
+    if (saving) return;
+    saving = true;
+    try {
+      await api(`/api/tasks/${t.id}`, { title: title.value, details: details.value, due: due.value, project: proj.value,
+        worktree: tree.value, session_id: session.value, card: card.value });
+    } catch (e) { saving = false; return toast(e.message, 'bad'); }
+    toast('Сохранено'); leave();
+  };
+  // Enter в строке — сохранить, Cmd/Ctrl+Enter — и из описания, Esc — отмена
+  const onkeydown = (e) => {
+    if (e.key === 'Escape') leave();
+    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); }
+  };
+  return el('li', { className: 'task editing', 'data-id': t.id }, el('form', { className: 'edit', onsubmit: (e) => { e.preventDefault(); save(); }, onkeydown },
+    el('h2', { className: 'h' }, `Правка #${t.id}`),
+    field('Задача', title), field('Детали', details),
+    el('div', { className: 'cols' }, field('Срок', due), field('Проект', selectBox(proj))),
+    treeField,
+    el('div', { className: 'cols' }, field('Карточки', card), field('ID сессии', session)),
+    artifactEditor(t),
+    el('div', { className: 'btns' },
+      el('button', { type: 'submit', className: 'primary', textContent: 'Сохранить' }),
+      el('button', { type: 'button', className: 'ghost', textContent: 'Отмена', onclick: leave }))));
+}
+
+function startEdit(id) {
+  draft = null; editing = id; renderTasks();
+  const first = document.querySelector('.task.editing input');
+  // курсор в начало: иначе у длинного названия начало уезжает за край поля
+  if (first) { first.focus(); first.setSelectionRange(0, 0); first.scrollLeft = 0; }
+}
+
+// Закрыть или убрать задачу случайным кликом легко, поэтому оба действия просят подтверждения
+const CLOSING = {
+  done: { title: (id) => `Задача #${id} сделана?`, ok: 'Сделал', danger: false },
+  dropped: { title: (id) => `Убрать задачу #${id}?`, ok: 'Убрать', danger: true },
+};
+async function closeTask(t, status) {
+  const c = CLOSING[status];
+  if (!await confirmDialog({ title: c.title(t.id), text: t.title, ok: c.ok, danger: c.danger })) return;
+  setStatus(t.id, status);
+}
+
+async function setStatus(id, status) {
+  try { await api(`/api/tasks/${id}`, { status }); }
+  catch (e) { return toast(e.message, 'bad'); }
+  toast({ open: 'Вернул в работу', done: 'Закрыто', dropped: 'Убрано' }[status]);
+  refresh();
+}
+
+let notificationBusy = false;
+let notificationEpoch = 0;
+let notificationSignature = '';
+let pingSignature = '';
+
+function noticeButton(text, onclick, disabled = false) {
+  return el('button', { type: 'button', className: 'ghost small', textContent: text, onclick, disabled });
+}
+
+async function notificationAction(body, success) {
+  if (notificationBusy) return;
+  notificationBusy = true;
+  renderNotifications();
+  renderPings();
+  try {
+    const result = await api('/api/notifications', body);
+    if (!result.ok) throw new Error(result.error || 'Действие не выполнено');
+    ++notificationEpoch;
+    if (body.action === 'read') {
+      const ids = new Set(body.ids);
+      state.notifications = (state.notifications || []).filter((notice) => !ids.has(notice.id));
+    } else if (body.action === 'channels') {
+      state.channels = { ...state.channels, macos: body.macos, telegram: body.telegram };
+    } else if (body.action === 'cancel') {
+      state.pings = (state.pings || []).filter((ping) => ping.id !== body.id);
+    }
+    if (success) toast(success);
+  } catch (error) {
+    toast(error.message, 'bad');
+  } finally {
+    notificationBusy = false;
+    renderNotifications();
+    renderPings();
+    void refresh(true);
+  }
+}
+
+function renderNotifications() {
+  const channels = state.channels;
+  $('notifications-panel').hidden = !channels;
+  if (!channels) return;
+  const notices = state.notifications || [];
+  const macos = $('notifications-macos');
+  const telegram = $('notifications-telegram');
+  if (!notificationBusy) {
+    macos.checked = !!channels.macos;
+    telegram.checked = !!channels.telegram;
+  }
+  macos.disabled = telegram.disabled = $('notifications-test').disabled = notificationBusy;
+  const readAll = $('notifications-read-all');
+  readAll.hidden = !notices.length;
+  readAll.disabled = notificationBusy;
+  const signature = JSON.stringify([notices, notificationBusy]);
+  if (signature === notificationSignature) return;
+  notificationSignature = signature;
+  $('n-notifications').textContent = notices.length;
+  readAll.onclick = () => notificationAction({ action: 'read', ids: notices.map(({ id }) => id) });
+  const list = $('notifications-list');
+  if (!notices.length) {
+    list.replaceChildren(el('div', { className: 'muted small', textContent: 'Нет непрочитанных' }));
+    return;
+  }
+  list.replaceChildren(el('ul', { className: 'notice-list' }, notices.map((notice) => {
+    const date = notice.created_at && new Date(notice.created_at * 1000);
+    const address = notice.url && safeUrl(notice.url);
+    const message = String(notice.message || '');
+    return el('li', { className: 'notice-item' },
+      el('div', { className: 'notice-message' }, linkify(message)),
+      notice.error && el('div', { className: 'notice-error small', textContent: notice.error }),
+      el('div', { className: 'notice-actions muted small' },
+        date && el('time', { dateTime: date.toISOString(), textContent: date.toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }),
+        address && address !== '#' && !message.includes(notice.url) && el('a', { href: address, target: '_blank', rel: 'noopener', textContent: 'Открыть ссылку' }),
+        noticeButton('Прочитано', () => notificationAction({ action: 'read', ids: [notice.id] }), notificationBusy)));
+  })));
+}
+
+function renderPings() {
+  const pings = state.pings || [];
+  const signature = JSON.stringify([pings, !!state.channels, notificationBusy]);
+  if (signature === pingSignature) return;
+  pingSignature = signature;
+  $('n-pings').textContent = pings.length;
+  const panel = $('pings');
+  if (!pings.length) {
+    panel.replaceChildren(el('div', { className: 'muted small', textContent: 'Активных ожиданий нет' }));
+    return;
+  }
+  const rows = pings.map((ping) => {
+    const conditions = ping.conditions.map((condition) => {
+      const pr = condition.pr.split('/').slice(-3).join('/').replace('/pull/', '#');
+      return el('a', { href: safeUrl(condition.url), target: '_blank', rel: 'noopener', title: condition.pr,
+        textContent: `${condition.label} · ${pr}` });
+    });
+    const cancel = state.channels && noticeButton('Отменить',
+      () => notificationAction({ action: 'cancel', id: ping.id }), notificationBusy);
+    return el('li', { className: 'notice-item' },
+      el('div', { className: 'notice-message' },
+        el('span', { className: 'muted mono', textContent: `#${ping.id} ` }), linkify(ping.message)),
+      el('div', { className: 'notice-actions small' },
+        conditions.length ? conditions : el('span', { className: 'muted', textContent: 'В очереди на отправку' }), cancel));
+  });
+  panel.replaceChildren(el('ul', { className: 'notice-list' }, rows));
+}
+
+function prAddress(url) {
+  return url.replace(/[?#].*$/, '').replace(/\/$/, '').toLowerCase();
+}
+
+function renderPRs() {
+  const box = $('prs');
+  const prsByProject = new Map();
+  const uniquePRs = new Map();
+  for (const pr of state.prs) {
+    if (project && pr.project !== project) continue;
+    if (!prsByProject.has(pr.project)) prsByProject.set(pr.project, new Map());
+    const address = prAddress(pr.url);
+    prsByProject.get(pr.project).set(address, pr);
+    uniquePRs.set(address, pr);
+  }
+  $('n-prs').textContent = uniquePRs.size || '';
+  if (!uniquePRs.size) {
+    box.replaceChildren(el('p', { className: 'muted small', textContent: 'Открытых PR нет' }));
+    return;
+  }
+  const prLink = (pr) => el('a', { className: 'pr', href: safeUrl(pr.url), target: '_blank', rel: 'noopener', title: pr.title },
+    el('b', { textContent: pr.label }), el('span', { textContent: pr.title }));
+  const linked = new Set();
+  const groups = [];
+  for (const task of state.tasks) {
+    const projectPRs = prsByProject.get(task.project);
+    if (!projectPRs) continue;
+    const addresses = new Set((task.links || []).map((link) => prAddress(link.url))
+      .filter((address) => projectPRs.has(address)));
+    if (!addresses.size) continue;
+    for (const address of addresses) linked.add(address);
+    const caption = `#${task.id} · ${task.title}`;
+    const heading = el('h3', { className: 'pr-group-title' },
+      el('button', { type: 'button', className: 'link', textContent: caption, onclick: () => revealChatTask(task.id) }),
+      task.status !== 'open' && el('span', { className: 'muted', textContent: ' · закрыта' }));
+    groups.push(el('div', { className: 'pr-group' }, heading,
+      el('div', {}, Array.from(addresses, (address) => prLink(projectPRs.get(address))))));
+  }
+  const unlinked = Array.from(uniquePRs).filter(([address]) => !linked.has(address));
+  if (unlinked.length) {
+    groups.push(el('div', { className: 'pr-group' },
+      el('h3', { className: 'pr-group-title muted', textContent: 'Без задачи' }),
+      el('div', {}, unlinked.map(([, pr]) => prLink(pr)))));
+  }
+  box.replaceChildren(...groups);
+}
+
+function renderLinks() {
+  const links = state.telegram_link ? [state.telegram_link, ...state.quick_links] : state.quick_links;
+  $('quick-links-card').hidden = links.length === 0;
+  $('links-edit-btn').hidden = links.length === 0;
+  const box = $('quick-links'); box.replaceChildren();
+  links.forEach((link) => box.append(el('a', { className: 'ql', href: safeUrl(link.url), target: '_blank', rel: 'noopener' },
+    el('span', { textContent: link.label }), icon('ext'))));
+}
+
+function openLinksEditor() {
+  const box = $('links-edit');
+  if (!box.hidden) return;
+  const previous = state.quick_links;
+  box.replaceChildren();
+  const addPair = (l = { label: '', url: '' }) => {
+    const pair = el('div', { className: 'pair' },
+      el('input', { value: l.label, placeholder: 'Название', 'aria-label': 'Название ссылки' }),
+      el('input', { value: l.url, placeholder: 'https://…', 'aria-label': 'Адрес ссылки' }),
+      iconBtn('close', 'Убрать ссылку', () => pair.remove()));
+    box.insertBefore(pair, box.lastChild);
+  };
+  const close = () => { box.hidden = true; $('quick-links').hidden = false; };
+  box.append(el('div', { className: 'btns' },
+    el('button', { type: 'button', onclick: () => addPair() }, icon('plus'), 'ссылка'),
+    el('button', { type: 'button', className: 'primary', textContent: 'Сохранить', onclick: async () => {
+      const links = [...box.querySelectorAll('.pair')].map((p) => {
+        const [a, b] = p.querySelectorAll('input'); return { label: a.value, url: b.value };
+      });
+      try { await api('/api/links', { links, previous }); } catch (e) { return toast(e.message, 'bad'); }
+      close(); toast('Ссылки сохранены'); refresh();
+    } }),
+    el('button', { type: 'button', className: 'ghost', textContent: 'Отмена', onclick: () => { close(); void refresh(); } })));
+  previous.forEach((link) => addPair(link));
+  if (!previous.length) addPair();
+  box.hidden = false; $('quick-links').hidden = true;
+}
+
+async function botAction(action) {
+  if (action === 'off') {
+    if (!await confirmDialog({ title: 'Выключить бота?', text: 'Бот перестанет обрабатывать сообщения Telegram. Включить его снова можно в этой панели.', ok: 'Выключить', danger: true })) return;
+  }
+  $('bot-toggle').disabled = $('bot-restart').disabled = true;
+  $('bot-label').textContent = 'Секунду…';
+  try { const r = await api('/api/bot', { action }); toast(r.output.split('\n').pop() || 'Готово'); }
+  catch (e) { toast('Ошибка: ' + e.message, 'bad'); }
+  $('bot-toggle').disabled = false;
+  setTimeout(refresh, 1500);
+}
+
+// Внешние ссылки открываем через бота: macOS отдаёт их браузеру по умолчанию (там выбор браузера),
+// а не вкладке Orca, в которой живёт панель. Не вышло — откроется как обычно
+async function openExternal(url) {
+  try { await api('/api/open', { url }); }
+  catch { window.open(url, '_blank', 'noopener'); }
+}
+function externalLink(e) {
+  const a = e.target.closest && e.target.closest('a[href]');
+  if (!a || e.defaultPrevented || !/^(https?|tg):/i.test(a.href) || a.origin === location.origin) return;
+  e.preventDefault();
+  openExternal(a.href);
+}
+
+// --- поповер «Тема» ---
+let terminalStyle = null, terminalEnvironment = null;
+let environmentMessage = '', savingStyle = false, styleVersion = 0;
+function syncTerminalStyles() {
+  for (const box of document.querySelectorAll('.terminal-styles')) {
+    const selected = terminalStyle?.theme;
+    for (const option of box.querySelectorAll('[data-terminal-style]')) {
+      option.disabled = savingStyle || !selected;
+      option.setAttribute('aria-pressed', String(option.dataset.terminalStyle === selected));
+    }
+    const apply = box.querySelector('.terminal-size');
+    apply.hidden = !terminalStyle?.size || terminalStyle.size === Look.look.font;
+    apply.disabled = savingStyle;
+    apply.textContent = 'Применить размер ' + Look.look.font + ' в iTerm2';
+    box.querySelector('.terminal-info').textContent = selected === 'auto'
+      ? 'При запуске новой вкладки macOS определит тему — One Light или One Dark.'
+      : selected === 'default' ? 'Новые вкладки откроются с твоими исходными настройками iTerm2.'
+      : selected ? 'Для новых вкладок Codex из TaskBot · Menlo ' + terminalStyle.size + ' pt.'
+      : 'Загружаю оформление…';
+    const toggle = box.querySelector('.terminal-environment-button');
+    toggle.disabled = savingStyle || !terminalEnvironment;
+    toggle.textContent = terminalEnvironment?.enabled ? 'Вернуть свои настройки' : 'Включить профиль TaskBot';
+    box.querySelector('.terminal-environment-status').textContent = environmentMessage;
+  }
+}
+async function updateTerminalStyle(theme) {
+  if (savingStyle) return;
+  const ticket = ++styleVersion;
+  const body = theme ? {theme, size:theme === 'default' ? null : Look.look.font} : undefined;
+  savingStyle = !!body;
+  syncTerminalStyles();
+  let failure;
+  try {
+    if (body) {
+      const result = await api('/api/iterm/theme', body);
+      if (ticket === styleVersion) terminalStyle = result;
+    } else {
+      const result = await api('/api/iterm/environment');
+      if (ticket === styleVersion) {
+        terminalEnvironment = result;
+        terminalStyle = result.theme;
+        environmentMessage = result.message || '';
+      }
+    }
+  } catch (err) {
+    failure = err.message || 'Не удалось загрузить оформление iTerm2.';
+  } finally {
+    if (ticket === styleVersion) {
+      savingStyle = false;
+      syncTerminalStyles();
+      if (failure) for (const info of document.querySelectorAll('.terminal-info')) info.textContent = failure;
+    }
+  }
+}
+async function toggleTerminalEnvironment() {
+  if (savingStyle || !terminalEnvironment) return;
+  ++styleVersion;
+  savingStyle = true;
+  environmentMessage = 'Сохраняю настройки iTerm2…';
+  syncTerminalStyles();
+  try {
+    const result = await api('/api/iterm/environment', {enabled: !terminalEnvironment.enabled});
+    terminalEnvironment = result;
+    terminalStyle = result.theme;
+    environmentMessage = result.message || (result.enabled ? 'Профиль TaskBot включён.' : 'Настройки восстановлены.');
+  } catch (err) {
+    environmentMessage = err.message || 'Не удалось изменить настройки iTerm2.';
+  } finally {
+    savingStyle = false;
+    syncTerminalStyles();
+  }
+}
+function terminalStyles(inTour = false) {
+  const options = Object.entries({default:'Исходный профиль iTerm2', ...Look.THEMES}).map(([key,title]) =>
+    el('button', {type:'button', disabled:true, 'data-terminal-style':key, onclick:()=>updateTerminalStyle(key)},
+      key === 'default' ? null : el('span', {className:'terminal-dot', 'data-theme':key, 'aria-hidden':'true'}), title));
+  const box = el('div', {className:'terminal-styles'},
+    el('strong', {className:'terminal-heading', textContent:inTour ? 'Выбери тему новых вкладок iTerm2' : 'Вкладки iTerm2'}),
+    el('div', {className:'opts terminal-options', role:'group', 'aria-label':'Тема вкладок iTerm2'}, options),
+    el('small', {className:'terminal-info', role:'status'}),
+    el('button', {type:'button', className:'link terminal-size', hidden:true, onclick:()=>updateTerminalStyle(terminalStyle.theme)}),
+    el('button', {type:'button', className:'terminal-environment-button', disabled:true, onclick:toggleTerminalEnvironment}),
+    el('small', {className:'terminal-help', textContent:'TaskBot добавляет отдельный профиль. Твои профили и открытые сессии сохраняются. Расположение вкладок и сохранение размера окна действуют во всём iTerm2.'}),
+    el('small', {className:'terminal-help terminal-environment-status', role:'status'}));
+  return box;
+}
+window.addEventListener('taskbot:terminal-styles', event => {
+  event.detail.append(terminalStyles(true));
+  syncTerminalStyles();
+  void updateTerminalStyle();
+});
+function buildPop() {
+  const opt = (attr, value, label, onclick) => el('button', { type: 'button', [attr]: value, onclick }, label);
+  $('theme-pop').replaceChildren(
+    el('div', {},
+      el('h2', { className: 'h' }, 'Тема', el('button', { type: 'button', className: 'icon ghost r', 'aria-label': 'Закрыть', onclick: () => closePop() }, icon('close'))),
+      el('div', { className: 'presets' }, Object.entries(Look.THEMES).map(([k, n]) => opt('data-preset', k,
+        [el('span', { className: 'pv', 'data-theme': k, 'aria-hidden': 'true' }, el('i'), el('i'), el('i')), n], () => Look.set('preset', k))))),
+    el('div', {},
+      el('h2', { className: 'h' }, 'Акцент'),
+      el('div', { className: 'swatches' },
+        Object.entries(Look.ACCENTS).map(([k, n]) => {
+          const b = el('button', { type: 'button', className: 'sw', 'data-accent': k, 'aria-label': n, title: n, onclick: () => Look.set('accent', k) });
+          b.style.background = `var(--${k})`;
+          return b;
+        }),
+        el('input', {
+          type: 'color', id: 'accent-pick', 'aria-label': 'Свой цвет акцента', title: 'Свой цвет',
+          oninput: (e) => Look.preview(e.target.value), onchange: (e) => Look.set('accent', e.target.value),
+        }),
+        el('button', { type: 'button', className: 'link', textContent: 'сбросить', onclick: () => Look.set('accent', '') }))),
+    el('div', {},
+      el('h2', { className: 'h' }, 'Плотность'),
+      el('div', { className: 'opts' }, Object.entries(Look.DENSITY).map(([k, n]) => opt('data-dens', k, n, () => Look.set('density', k))))),
+    el('div', {},
+      el('h2', { className: 'h' }, 'Размер шрифта'),
+      el('div', { className: 'opts' }, Look.FONTS.map((px) => opt('data-fsz', px, px + ' px', () => Look.set('font', px))))),
+    terminalStyles());
+}
+
+function syncPop() {
+  const pop = $('theme-pop');
+  if (!pop.firstChild) return;
+  const mark = (attr, val) => {
+    for (const b of pop.querySelectorAll(`[${attr}]`)) b.setAttribute('aria-pressed', String(b.getAttribute(attr) === String(val)));
+  };
+  mark('data-preset', Look.look.preset);
+  mark('data-accent', Look.look.accent);
+  mark('data-dens', Look.look.density);
+  mark('data-fsz', Look.look.font);
+  syncTerminalStyles();
+  const cur = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  if (/^#[0-9a-f]{6}$/i.test(cur)) $('accent-pick').value = cur.toLowerCase();
+}
+
+function openPop() {
+  const pop = $('theme-pop'), btn = $('theme-btn');
+  const r = btn.getBoundingClientRect();
+  pop.style.top = Math.round(r.bottom + 6) + 'px';
+  pop.style.right = Math.max(8, Math.round(document.documentElement.clientWidth - r.right)) + 'px';
+  pop.hidden = false;
+  void updateTerminalStyle();
+  btn.setAttribute('aria-expanded', 'true');
+  syncPop();
+  const first = pop.querySelector('[data-preset][aria-pressed="true"]');
+  if (first) first.focus();
+}
+
+function closePop(focusBack = true) {
+  const pop = $('theme-pop');
+  if (pop.hidden) return;
+  pop.hidden = true;
+  $('theme-btn').setAttribute('aria-expanded', 'false');
+  if (focusBack) $('theme-btn').focus();
+}
+
+// --- старт ---
+document.querySelectorAll('[data-icon]').forEach((s) => s.replaceWith(icon(s.dataset.icon, s.dataset.cls || '')));
+buildPop();
+Look.onchange = syncPop;
+$('auto-help-btn').onclick = () => window.openAutoHelp?.();
+$('theme-btn').addEventListener('click', () => ($('theme-pop').hidden ? openPop() : closePop()));
+document.addEventListener('pointerdown', (e) => {
+  if (!$('theme-pop').hidden && !$('theme-pop').contains(e.target) && !$('theme-btn').contains(e.target)) closePop(false);
+});
+document.addEventListener('click', externalLink, true);
+document.addEventListener('auxclick', (e) => { if (e.button === 1) externalLink(e); }, true);
+document.querySelectorAll('#filters button').forEach((b) => b.onclick = () => {
+  tab = b.dataset.tab; try { localStorage.setItem('tab', tab); } catch {} render();
+});
+$('search').oninput = () => { if (loaded) renderTasks(); };
+let fitQueued = false; // сменилась ширина панели — строк стало больше или меньше
+addEventListener('resize', () => { if (!fitQueued) { fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fitDetails(); }); } });
+$('collect-btn').onclick = () => collectLinks(null);
+$('open-window-btn').onclick = () => window.open(location.href, '_blank', 'popup,noopener,width=960,height=780');
+$('hub-desk-btn').onclick = async (event) => {
+  const button = event.currentTarget;
+  if (button.hidden || button.disabled) return;
+  button.disabled = true;
+  try {
+    await api('/api/hub-desk/open', {});
+  } catch (error) {
+    toast(error.message, 'bad');
+    refresh(true);
+  } finally {
+    button.disabled = false;
+  }
+};
+$('hub-btn').onclick = openHub;
+$('adopt-btn').onclick = adoptClick;
+// Некоторые версии плагина добавляют объекты только после разбора страницы.
+agentTerminal = terminalHost() || agentTerminal;
+$('agent-terminal').value = agentTerminal;
+if (terminalHost()) $('agent-terminal-box').title = 'Кнопка «Агент» откроет Codex здесь. Ручной выбор действует до перезагрузки.';
+$('agent-terminal').onchange = (e) => {
+  agentTerminal = e.target.value;
+  terminalEpoch++;
+  saveTerminal();
+  const q = new URLSearchParams(location.search);
+  if (q.has('terminal')) {
+    q.delete('terminal');
+    history.replaceState(history.state, '', location.pathname + (q.size ? '?' + q : '') + location.hash);
+  }
+  linking = null;
+  state.tasks.forEach((t) => { t.agent = null; });
+  if (loaded) renderTasks();
+  refresh();
+};
+$('project').onchange = async (e) => {
+  if (e.target.selectedOptions[0]?.dataset.chooseFolder) {
+    e.target.value = project;
+    window.dispatchEvent(new Event('taskbot:choose-folder'));
+    e.stopImmediatePropagation();
+    return;
+  }
+  project = e.target.value;
+  try { localStorage.setItem('project', project); } catch {}
+  render();
+  // Запоминаем выбор: с него начнёт новая вкладка и браузер, где выбора ещё нет
+  if (project) await api('/api/project', { project }).catch(() => {});
+  refresh();
+};
+$('bot-toggle').onclick = () => botAction(state.bot.running ? 'off' : 'on');
+$('bot-restart').onclick = () => botAction('restart');
+$('links-edit-btn').onclick = openLinksEditor;
+chatInput.oninput = () => {
+  if (!chatScope || chatOperation) return;
+  chatScope.draft = chatInput.value;
+  resizeChatInput();
+  renderChat();
+};
+chatInput.onkeydown = (event) => {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  $('chat-form').requestSubmit();
+};
+$('chat-form').onsubmit = (event) => {
+  event.preventDefault();
+  if (!chatScope || chatOperation || (!chatScope.draft.trim() && !chatScope.images.length)) return;
+  chatOperation = { scope: chatScope };
+  void sendChat(chatScope);
+};
+$('chat-history').ontoggle = () => {
+  if (!chatScope) return;
+  const open = $('chat-history').open;
+  if (chatScope.open === open) return;
+  chatScope.open = open;
+  if (open) void loadChatHistory(chatScope);
+};
+chatInput.onpaste = (event) => {
+  const clipboard = event.clipboardData;
+  const files = Array.from(clipboard?.files || []);
+  const images = files.length ? files : Array.from(clipboard?.items || [])
+    .filter((item) => item.kind === 'file')
+    .map((item) => item.getAsFile())
+    .filter(Boolean);
+  if (!images.length) return;
+  event.preventDefault();
+  void attachChatImages(images);
+};
+const draggedFiles = transfer => Array.from(transfer?.types || []).includes('Files') ||
+  Array.from(transfer?.items || []).some(item => item.kind === 'file') || !!transfer?.files?.length;
+const clearDrop = () => chatInput.classList.remove('drop-ready');
+document.addEventListener('dragover', event => {
+  if (!draggedFiles(event.dataTransfer)) return;
+  event.preventDefault();
+  const ready = event.target === chatInput && !!chatScope && !chatOperation && !document.querySelector('dialog[open]');
+  event.dataTransfer.dropEffect = ready ? 'copy' : 'none';
+  chatInput.classList.toggle('drop-ready', ready);
+});
+chatInput.addEventListener('dragleave', clearDrop);
+window.addEventListener('dragend', clearDrop);
+document.addEventListener('drop', event => {
+  clearDrop();
+  const transfer = event.dataTransfer;
+  if (!draggedFiles(transfer)) return;
+  event.preventDefault();
+  if (event.target !== chatInput || document.querySelector('dialog[open]')) return;
+  const files = transfer.files?.length ? transfer.files : Array.from(transfer.items || [])
+    .filter(item => item.kind === 'file').map(item => item.getAsFile()).filter(Boolean);
+  void attachChatImages(files, true);
+});
+$('chat-image-dialog').onclose = () => $('chat-full-image').removeAttribute('src');
+$('chat-mic').onclick = startChatVoice;
+$('chat-cancel').onclick = () => cancelChatVoice();
+$('chat-stop').onclick = () => {
+  const operation = chatOperation;
+  const voice = operation?.voice;
+  if (voice?.phase === 'limit') return void submitChatVoice(operation);
+  if (voice?.phase !== 'recording' || voice.recorder.state !== 'recording') return;
+  voice.phase = 'stopping';
+  voice.recorder.stop();
+  renderChat();
+};
+$('add-btn').onclick = () => {
+  $('add-proj').textContent = `в проект ${project || state.current_project || '—'}`;
+  $('add-form').hidden = false; $('add-title').focus();
+};
+const closeAdd = () => { $('add-form').hidden = true; refresh().then(() => $('add-btn').focus()); };
+$('add-cancel').onclick = closeAdd;
+$('add-form').onkeydown = (e) => { if (e.key === 'Escape') closeAdd(); };
+$('add-form').onsubmit = async (e) => {
+  e.preventDefault();
+  if (adding) return;
+  if (!$('add-title').value.trim()) return $('add-title').focus();
+  adding = true;
+  try {
+    await api('/api/tasks', { title: $('add-title').value, details: $('add-details').value, due: $('add-due').value, project: project || state.current_project });
+  } catch (err) { return toast(err.message, 'bad'); }
+  finally { adding = false; }
+  ['add-title', 'add-details', 'add-due'].forEach((id) => $(id).value = '');
+  $('add-form').hidden = true; tab = 'open'; toast('Добавлено');
+  refresh().then(() => $('add-btn').focus());
+};
+document.addEventListener('keydown', (e) => {
+  const tag = document.activeElement.tagName;
+  if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+    e.preventDefault(); $('search').focus();
+  } else if (e.key === 'Escape') {
+    if (!$('theme-pop').hidden) closePop();
+    else if (linking !== null && !$('confirm').open) { linking = null; renderTasks(); refresh(); }
+  }
+});
+const saveNotificationChannels = () => notificationAction({
+  action: 'channels', macos: $('notifications-macos').checked, telegram: $('notifications-telegram').checked,
+});
+$('notifications-macos').onchange = saveNotificationChannels;
+$('notifications-telegram').onchange = saveNotificationChannels;
+$('notifications-test').onclick = () => notificationAction({ action: 'test' }, 'Тестовый баннер отправлен');
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refresh(true);
+});
+
+refresh();
+setInterval(() => refresh(true), 10000);
+setInterval(refreshAgents, 3000);
+})();
+</script>
+<script src="/onboarding/tour.js"></script>
+</body>
+</html>

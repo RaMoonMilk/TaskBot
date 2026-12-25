@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Запуск веб-панели TaskBot из терминала macOS."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import plistlib
+import subprocess
+import tempfile
+import time
+from urllib.parse import urlsplit
+from urllib.request import ProxyHandler, build_opener
+import uuid
+
+HOME = Path.home()
+SCRIPT = Path(__file__).resolve()
+LAUNCHER = SCRIPT.with_name("taskbot")
+OPEN_TAB = """
+on run argv
+    set wanted to item 1 of argv
+    tell application "iTerm2"
+        activate
+        repeat with win in windows
+            repeat with tb in tabs of win
+                repeat with sess in sessions of tb
+                    if profile name of sess is wanted then
+                        select win
+                        select tb
+                        select sess
+                        return "TaskBot: выбрана открытая вкладка."
+                    end if
+                end repeat
+            end repeat
+        end repeat
+        if (count of windows) is 0 then
+            create window with profile wanted
+        else
+            tell current window to create tab with profile wanted
+        end if
+        return "TaskBot: открыта новая вкладка."
+    end tell
+end run
+"""
+
+
+def install():
+    dest = HOME / ".local/bin/taskbot-terminal"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.resolve() != SCRIPT:
+        if dest.exists() or dest.is_symlink():
+            raise SystemExit(f"Уже есть другая команда {dest}. Файл сохранён.")
+        dest.symlink_to(SCRIPT)
+    print(f"Команда установлена: {dest}", flush=True)
+
+
+def profile():
+    if not Path("/Applications/iTermBrowserPlugin.app").is_dir():
+        raise SystemExit("Установи https://iterm2.com/browser-plugin.html в /Applications.")
+    settings = plistlib.loads(subprocess.check_output(["/usr/bin/defaults", "export", "com.googlecode.iterm2", "-"]))
+    panel_url = urlsplit(URL)
+    port = panel_url.port
+    name = f"TaskBot Panel {port}"
+    guid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"taskbot://panel/{port}")).upper()
+    path = HOME / f"Library/Application Support/iTerm2/DynamicProfiles/taskbot-panel-{port}.json"
+    for item in settings.get("New Bookmarks", []):
+        item_name = item.get("Name", "")
+        if item_name.casefold() == "taskbot":
+            url = urlsplit(item.get("Initial URL", ""))
+            if (item.get("Custom Command") == "Browser" and url.scheme == panel_url.scheme
+                    and url.netloc in (panel_url.netloc, f"localhost:{port}") and url.path in ("", "/")):
+                return item_name
+        if item_name.casefold() == name.casefold() or str(item.get("Guid", "")).upper() == guid:
+            if (item.get("Is Dynamic Profile") and item.get("Dynamic Profile Filename") == str(path)
+                    and item_name == name and str(item.get("Guid", "")).upper() == guid):
+                continue
+            raise SystemExit(f"Имя или идентификатор профиля {name} уже используется в iTerm2.")
+    document = {"Profiles": [{"Name": name, "Guid": guid, "Custom Command": "Browser",
+                              "Initial URL": URL + "?terminal=iterm"}]}
+    if not path.exists() and not path.is_symlink():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # iTerm2 следит за папкой профилей, поэтому видит уже целый JSON.
+        with tempfile.TemporaryDirectory(dir=path.parent.parent) as temporary:
+            staging = Path(temporary) / path.name
+            staging.write_text(json.dumps(document, indent=2))
+            try:
+                path.hardlink_to(staging)
+            except FileExistsError:
+                pass
+            else:
+                # Запоминаем только созданный здесь профиль, а не одноимённый чужой.
+                support = HOME / "Library/Application Support/TaskBot"
+                support.mkdir(parents=True, exist_ok=True)
+                receipt = support / f"panel-{port}.json"
+                stat = staging.stat()
+                with tempfile.NamedTemporaryFile(mode="w", dir=support, delete=False) as f:
+                    json.dump([stat.st_dev, stat.st_ino, hashlib.sha256(staging.read_bytes()).hexdigest()], f)
+                Path(f.name).replace(receipt)
+                time.sleep(1)
+    if path.is_symlink() or not path.is_file() or json.loads(path.read_text()) != document:
+        raise SystemExit(f"Путь профиля {path} уже занят. Проверь его перед настройкой.")
+    return name
+
+
+def ready():
+    try:
+        with build_opener(ProxyHandler({})).open(URL, timeout=2) as response:
+            return b"<title>TaskBot</title>" in response.read(4096)
+    except OSError:
+        return False
+
+
+def ensure_panel():
+    subprocess.run([str(LAUNCHER), "web-on"], check=True)
+    for _ in range(30):
+        if ready():
+            return
+        time.sleep(.4)
+    raise SystemExit(f"Панель {URL} не отвечает. Проверь ~/Library/Logs/TaskBot/tg-inbox-web.err.log.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--install", action="store_true", help="установить команду в ~/.local/bin и открыть панель")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--iterm", action="store_true", help="открыть вкладку iTerm2 (по умолчанию)")
+    modes.add_argument("--browser", action="store_true", help="открыть во внешнем браузере")
+    args = parser.parse_args()
+    global URL
+    URL = subprocess.check_output([str(LAUNCHER), "url"], text=True).strip() + "/"
+    if args.install:
+        install()
+    if not args.browser:
+        name = profile()
+    ensure_panel()
+    if args.browser:
+        subprocess.run(["open", URL], check=True)
+    else:
+        subprocess.run(["osascript", "-e", OPEN_TAB, name], check=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as exc:
+        raise SystemExit(f"TaskBot: {exc}") from None

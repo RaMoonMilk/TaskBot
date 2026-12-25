@@ -1,0 +1,119 @@
+#!/bin/zsh
+set -euo pipefail
+
+PROJECT=${0:A:h:h}
+PYTHON=$PROJECT/.venv/bin/python
+LABEL=local.taskbot.bot
+WLABEL=local.taskbot.web
+AGENTS=$HOME/Library/LaunchAgents
+DOMAIN=gui/$(id -u)
+LOG_DIR=$HOME/Library/Logs/TaskBot
+
+require_environment() {
+  if [[ ! -x $PYTHON ]]; then
+    print -u2 'Выполни uv sync в папке TaskBot.'
+    exit 1
+  fi
+}
+
+web_url() {
+  require_environment
+  "$PYTHON" - "$PROJECT/.env" <<'PY'
+import os
+import sys
+
+from dotenv import load_dotenv
+
+load_dotenv(sys.argv[1])
+print(f"http://127.0.0.1:{int(os.environ.get('WEB_PORT', '8765'))}")
+PY
+}
+
+is_loaded() {
+  launchctl print "$DOMAIN/$1" >/dev/null 2>&1
+}
+
+start_service() {
+  local label=$1 entry=$2
+  is_loaded "$label" && return 0
+  require_environment
+  mkdir -p "$AGENTS" "$LOG_DIR"
+  "$PYTHON" - "$PROJECT" "$label" "$entry" "$AGENTS" "$LOG_DIR" <<'PY'
+import os
+import plistlib
+import sys
+import tempfile
+from pathlib import Path
+
+project, label, entry, agents, logs = sys.argv[1:]
+program = str(Path(project) / ".venv" / "bin" / entry)
+search_path = os.pathsep.join(dict.fromkeys((
+    *os.environ.get("PATH", "").split(os.pathsep),
+    str(Path.home() / ".local" / "bin"),
+    "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin",
+)))
+agent = Path(agents) / f"{label}.plist"
+with tempfile.NamedTemporaryFile(dir=agents, delete=False) as output:
+    plistlib.dump({
+        "Label": label,
+        "ProgramArguments": [program],
+        "WorkingDirectory": project,
+        "EnvironmentVariables": {"PATH": search_path},
+        "RunAtLoad": True,
+        "KeepAlive": True,
+        "ThrottleInterval": 10,
+        "StandardOutPath": str(Path(logs) / f"{entry}.out.log"),
+        "StandardErrorPath": str(Path(logs) / f"{entry}.err.log"),
+    }, output)
+os.replace(output.name, agent)
+PY
+  launchctl bootstrap "$DOMAIN" "$AGENTS/$label.plist"
+}
+
+stop_service() {
+  local label=$1
+  if is_loaded "$label"; then
+    launchctl bootout "$DOMAIN/$label"
+  fi
+  rm -f "$AGENTS/$label.plist"
+}
+
+case "${1:-status}" in
+  ping)
+    require_environment
+    command_name=$1
+    shift
+    cd "$PROJECT"
+    exec "$PYTHON" -m "tg_inbox.$command_name" "$@"
+    ;;
+  url) web_url ;;
+  bot-on) require_environment; "$PYTHON" -c "from tg_inbox.config import load; load()"; start_service "$LABEL" tg-inbox ;;
+  bot-off) stop_service "$LABEL" ;;
+  on|web-on)
+    url=$(web_url)
+    if ! is_loaded "$WLABEL" && lsof -tiTCP:"${url##*:}" -sTCP:LISTEN >/dev/null 2>&1; then
+      print -u2 "Порт ${url##*:} занят. Выбери другой WEB_PORT в .env."
+      exit 1
+    fi
+    if [[ $1 == on ]] && "$PYTHON" -c 'from tg_inbox.config import load; c=load(False); exit(not (c.token and c.owner_id))'; then
+      start_service "$LABEL" tg-inbox
+    fi
+    start_service "$WLABEL" tg-inbox-web
+    print "Панель включена. $url"
+    ;;
+  off)
+    stop_service "$LABEL"
+    stop_service "$WLABEL"
+    ;;
+  restart) launchctl kickstart -k "$DOMAIN/$LABEL" ;;
+  status)
+    if is_loaded "$LABEL"; then print 'Бот включён'; else print 'Бот выключен'; fi
+    if is_loaded "$WLABEL"; then print "Панель включена. $(web_url)"; else print 'Панель выключена'; fi
+    ;;
+  log) tail -f "$LOG_DIR/tg-inbox.log" ;;
+  web) open "$(web_url)" ;;
+  *)
+    print -u2 'taskbot on | off | restart | status | log | web | ping | web-on'
+    exit 1
+    ;;
+esac

@@ -1,0 +1,43 @@
+#!/bin/zsh
+set -eu
+umask 077
+cd "${0:A:h}"
+export PATH="$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin"
+if [[ $(uname -s) != Darwin ]]; then
+  print -u2 'Эта версия TaskBot работает на macOS.'
+  exit 1
+fi
+if [[ -L .env || -L .venv ]]; then
+  print -u2 'Обнаружена ссылка на другую конфигурацию или среду. Проверь папку установки.'
+  exit 1
+fi
+if [[ $# == 1 && ${1:-} == --restore-iterm && -x .venv/bin/python ]]; then
+  exec .venv/bin/python -m tg_inbox.setup_iterm --restore
+fi
+if [[ ${1:-} == --check ]]; then
+  for tool in uv codex brew; do
+    command -v "$tool" || print "$tool отсутствует в PATH"
+  done
+  [[ -d /Applications/iTerm.app ]] && print 'iTerm2 установлен'
+  [[ -d /Applications/iTermBrowserPlugin.app ]] && print 'Browser Plugin установлен'
+  [[ -f .env ]] && print 'Есть локальная конфигурация'
+  [[ ! -x .venv/bin/python ]] || .venv/bin/python -m tg_inbox.setup --check
+  exit 0
+fi
+if [[ ${1:-} == --help ]]; then
+  print './install [--iterm] [--telegram] [--model ID] [--effort low|medium] [--no-open] | --check | --restore-iterm'
+  exit 0
+fi
+if ! command -v uv >/dev/null; then
+  if command -v brew >/dev/null; then
+    brew install uv
+  else
+    tmp=$(mktemp -d)
+    trap 'rm -f "$tmp/uv.sh"; rmdir "$tmp"' EXIT
+    curl --proto '=https' --proto-redir '=https' -fsSL https://astral.sh/uv/install.sh -o "$tmp/uv.sh"
+    UV_NO_MODIFY_PATH=1 UV_INSTALL_DIR="$HOME/.local/bin" /bin/sh "$tmp/uv.sh"
+  fi
+fi
+unset UV_PROJECT_ENVIRONMENT
+uv sync --locked --no-dev --inexact
+.venv/bin/python -m tg_inbox.setup "$@"
