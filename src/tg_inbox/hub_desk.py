@@ -7,6 +7,7 @@ from pathlib import Path
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
 from .orca import CODEX_COORDINATOR_MODELS
+from .instance import INSTANCE
 
 ROOT = Path.home() / "Library/Application Support/AgentHub"
 URL = "http://127.0.0.1:4186"
@@ -23,6 +24,8 @@ def installed():
 
 
 async def connected(cards=None):
+    if INSTANCE:
+        return None
     try:
         app = installed()
         if not app or (ROOT / "taskbot.enabled").read_text().strip() != "1":

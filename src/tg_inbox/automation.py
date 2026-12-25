@@ -1,26 +1,55 @@
 """Task-local instructions. Never install skills into the user's Codex home."""
-from pathlib import Path
+import shlex
+
+from .instance import INSTANCE, ROOT
 
 from aiohttp import web
 
-SKILLS = ("root-first", "full-loop", "review", "finish-task", "taskbot-ping")
-RULES = "\n".join(
-    f"- {name} — {(Path(__file__).with_name('auto_skills') / (name + '.md')).read_text().strip()}"
-    for name in SKILLS
-)
-PROMPT = (
-    "\n\nTaskBot Auto включён для этой задачи. Применяй только нужные этапы по смыслу запроса. "
-    "Сохрани инструкции пользователя, AGENTS.md, правила проекта и ограничения выбранного режима. "
-    "Если есть подходящий навык проекта, следуй ему без дублирования этапов. "
-    "При конфликте уступи правилам проекта. Auto не даёт разрешения на публикацию, деплой или внешние действия.\n"
-    + RULES
+from . import auto_profile
+from .auto_profile import SKILLS, TEMPLATES
+
+ROUTES = {
+    "root-first": "ошибка, непонятная причина или сложное изменение",
+    "full-loop": "реализация от требований до повторной проверки",
+    "finish-task": "многошаговая работа и подтверждение результата",
+    "review": "ревью или проверка итоговых правок",
+    "taskbot-ping": "только явная просьба об ожидании или уведомлении",
+}
+HEADER = (
+    "\n\nTaskBot Auto включён для этой задачи. Эта редакция заменяет прежние инструкции Auto. "
+    "Сначала прочитай применимые AGENTS.md и указанные там правила и навыки проекта. "
+    "Для каждого нужного этапа прочитай выбранный ниже файл и следуй ему в пределах его назначения. "
+    "Учитывай специальные навыки, назначенные правилами проекта, без дублирования. "
+    "Для вопроса достаточно проверенного ответа. "
+    "Соблюдай запрос пользователя, правила согласования, ограничения режима и проекта. "
+    "Auto не разрешает мерж PR, релиз, публикацию, деплой, отправку сообщений или расширение доступа.\n"
 )
 
 
-def resume_prompt(task):
-    if not task["auto_pending"]:
+def render(paths):
+    return HEADER + "\n".join(f"- {key} ({ROUTES[key]}) — {paths[key]}" for key in SKILLS) + PING
+
+
+PING = ""
+if INSTANCE:
+    PING = "\nДля taskbot ping используй только бинарник этой установки " + shlex.quote(str(ROOT / "bin/taskbot"))
+
+
+PROMPT = render({name: TEMPLATES / (name + ".md") for name in SKILLS})
+
+
+def instructions(panel, task, cwd, root):
+    if not task["auto_enabled"]:
         return ""
-    mode = PROMPT if task["auto_enabled"] else (
+    key = auto_profile.digest([task["project"], str(root)])
+    selected = auto_profile.sources(panel, root, key, cwd)
+    return render({name: item["file"] for name, item in selected.items()}) + auto_profile.notes(panel, key, selected)
+
+
+def resume_prompt(task, rules=PROMPT, *, changed=False):
+    if not task["auto_pending"] and not changed:
+        return ""
+    mode = rules if task["auto_enabled"] else (
         "TaskBot Auto выключен. Больше не применяй дополнительные этапы TaskBot Auto из истории. "
         "Сохрани инструкции проекта и пользователя."
     )
@@ -28,7 +57,18 @@ def resume_prompt(task):
             "ничего не меняй и жди следующего запроса.\n" + mode)
 
 
-def applied(db, task):
+def source_changed(db, task, rules, terminal):
+    if not rules:
+        return False
+    previous = db.get_setting(f"auto-rules.{terminal}.{task['id']}")
+    if previous is None:
+        return rules != PROMPT
+    return previous != auto_profile.digest(rules)
+
+
+def applied(db, task, rules=None, terminal=None):
+    if rules is not None and (rules or task["auto_pending"]):
+        db.set_setting(f"auto-rules.{terminal}.{task['id']}", auto_profile.digest(rules))
     if task["auto_pending"]:
         with db.conn:
             db.conn.execute("UPDATE tasks SET auto_pending=0 WHERE id=? AND auto_enabled=?",

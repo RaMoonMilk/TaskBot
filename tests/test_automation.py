@@ -22,6 +22,7 @@ def test_auto_default_and_individual_choice(tmp_path):
     panel.db = DB(path)
     panel.cfg = SimpleNamespace(codex_bin="codex", card_url="", data_dir=tmp_path)
     panel.orca = SimpleNamespace(bin="orca")
+    panel.repos = AsyncMock(return_value={})
     panel.prs = SimpleNamespace(get=AsyncMock(return_value=[]))
     panel.links_for = lambda *args: []
     app = web.Application(middlewares=[guard])

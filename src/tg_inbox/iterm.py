@@ -11,8 +11,9 @@ from contextlib import closing
 from pathlib import Path
 
 from . import iterm_graphite, sessions
+from .instance import SUFFIX
 
-SCRIPT = """
+SCRIPT = r"""
 on run argv
     set op to item 1 of argv
     set target to item 2 of argv
@@ -28,20 +29,29 @@ on run argv
                     set sessionKey to id of s
                     if op is "list" then
                         set resultText to resultText & sessionKey & linefeed
+                    else if op is "prompt" and sessionKey is target then
+                        set device to tty of s
+                        set expected to item 6 of argv
+                        set checkCmd to "/bin/ps -ww -t " & quoted form of device & " -o stat=,ucomm=,args= | /usr/bin/awk -v token=" & quoted form of expected & " '$1 ~ /[+]/ && $2 == \"codex\" {for (i=3;i<=NF;i++) if ($i==token) print 1}'"
+                        if (do shell script checkCmd) is "1" then
+                            tell s to write text terminalProfile
+                            return sessionKey
+                        end if
+                        return ""
                     else if op is "focus" and sessionKey is target then
                         select w
                         select t
                         select s
                         activate
                         return sessionKey
-                    else if op is "open" and (profile name of s is "Taskbot" or profile name of s is "TaskBot Panel" or profile name of s is item 4 of argv) then
+                    else if op is "open" and (profile name of s is item 4 of argv or (item 5 of argv is "shared" and (profile name of s is "Taskbot" or profile name of s is "TaskBot Panel"))) then
                         if panelWindow is missing value or id of w is id of current window then set panelWindow to window id (id of w)
                     end if
                 end repeat
             end repeat
         end repeat
         if op is not "open" then return resultText
-        if panelWindow is missing value then set panelWindow to current window
+        if panelWindow is missing value and item 5 of argv is "shared" then set panelWindow to current window
         if panelWindow is missing value then
             if terminalProfile is not "" then
                 try
@@ -76,9 +86,9 @@ end run
 """
 
 
-async def control(op, value="", profile=""):
+async def control(op, value="", profile="", expected=""):
     proc = await asyncio.create_subprocess_exec(
-        "/usr/bin/osascript", "-e", SCRIPT, op, value, profile, "TaskBot Panel " + os.getenv("WEB_PORT", "8765"),
+        "/usr/bin/osascript", "-e", SCRIPT, op, value, profile, "TaskBot Panel " + os.getenv("WEB_PORT", "8765") + SUFFIX, "separate" if SUFFIX else "shared", expected,
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
     )
     try:
@@ -123,13 +133,20 @@ def binding(db, task):
             logging.exception("Индекс сессий Codex временно недоступен")
             return entry
         if sid:
-            entry.pop("marker")
+            entry["launch_marker"] = entry.pop("marker")
             entry["sid"] = sid
             if task["session_id"] == entry.get("task_sid"):
                 db.set_session(task["id"], sid)
                 entry["task_sid"] = sid
             db.set_setting(key(task), json.dumps(entry))
     return entry
+
+
+async def send_prompt(entry, prompt):
+    expected = entry.get("launch_marker") or entry["sid"]
+    if any(c in prompt for c in ("\n", "\r", "\x1b")):
+        return False
+    return await control("prompt", entry["tab"], prompt, expected) == entry["tab"]
 
 
 async def snapshot(db):
@@ -191,6 +208,8 @@ async def launch(db, task, cwd, binary, prompt, sid, model, effort):
         f.write(f"cd -- {shlex.quote(str(cwd))}\n")
         f.write(f"printf '\\033]1;{title}\\007'\n")
         f.write("export PATH=/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH\n")
+        f.write("unset TELEGRAM_BOT_TOKEN OWNER_USER_ID BOT_USERNAME\n")
+        f.write("export PATH=" + shlex.quote(str(Path(__file__).resolve().parents[2] / "bin")) + ":$PATH\n")
         f.write("exec " + shlex.join(args) + "\n")
     try:
         profile = await iterm_graphite.launch_profile(db)

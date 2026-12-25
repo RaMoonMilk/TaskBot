@@ -17,6 +17,7 @@ def panel(monkeypatch):
     panel = Panel.__new__(Panel)
     panel.cfg = SimpleNamespace(codex_bin="codex", codex_model="")
     panel.db = DB(":memory:")
+    panel.repos = AsyncMock(return_value={})
     panel.collect = AsyncMock()
     stub = AsyncMock(return_value=json.dumps({"ops": [], "reply": "Ответ"}))
     monkeypatch.setattr(task_chat.brain, "ask_structured", stub)

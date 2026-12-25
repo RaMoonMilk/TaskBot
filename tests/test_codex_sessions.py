@@ -86,12 +86,14 @@ def test_live_claude_card_migrates_then_reuses_codex(tmp_path, monkeypatch):
     assert json.loads(asyncio.run(panel.agent_open(req)).text)["action"] == "switched"
     assert panel.db.get_task(task_id)["session_id"] == "b" + SID[1:]
     assert ("switch", "old") not in fake.calls
-    assert fake.calls[0][-2:] == ("medium", "gpt-6.2-sol")
+    assert fake.calls[0][-2:] == ("medium", "gpt-6.3-astra")
 
 
 @pytest.mark.parametrize("kwargs, model, effort", [
-    ({}, "gpt-6.2-sol", "medium"),
+    ({}, "gpt-6.3-astra", "medium"),
     ({"model": "gpt-6.3-astra", "effort": "low"}, "gpt-6.3-astra", "low"),
+    ({"model": "gpt-6.3-astra", "effort": "ultra"}, "gpt-6.3-astra", "ultra"),
+    ({"model": "gpt-6.3-astra", "effort": "max"}, "gpt-6.3-astra", "max"),
 ])
 def test_codex_resume_arguments(monkeypatch, kwargs, model, effort):
     captured = []
@@ -107,8 +109,10 @@ def test_codex_resume_arguments(monkeypatch, kwargs, model, effort):
 
 
 @pytest.mark.parametrize("kwargs, model, effort", [
-    ({}, "gpt-6.2-sol", "medium"),
+    ({}, "gpt-6.3-astra", "medium"),
     ({"model": "gpt-6.3-astra", "effort": "low"}, "gpt-6.3-astra", "low"),
+    ({"model": "gpt-6.3-astra", "effort": "ultra"}, "gpt-6.3-astra", "ultra"),
+    ({"model": "gpt-6.3-astra", "effort": "max"}, "gpt-6.3-astra", "max"),
 ])
 def test_codex_launch_arguments(monkeypatch, kwargs, model, effort):
     client = orca.Orca("orca")
@@ -133,3 +137,16 @@ def test_invalid_batch_is_rejected_before_applying_any_operation():
     ops = [{"action":"create", "title":"первая"}, {"action":"update", "task_id": ["ошибка"]}]
     with pytest.raises(ValueError):
         brain.parse_ops(json.dumps({"ops": ops}))
+
+
+def test_extended_effort_in_orca_terminal(monkeypatch):
+    effort = "persistent"
+    import shlex
+    from unittest.mock import AsyncMock
+    client = orca.Orca("orca", "/tools/local codex")
+    open_tab = AsyncMock(return_value={"handle": "test"})
+    monkeypatch.setattr(client, "open_tab", open_tab)
+    prompt = "quoted 'task' $(false)"
+    asyncio.run(client.start_agent("w", "title", prompt, model="gpt-6.3-astra", effort=effort))
+    assert shlex.split(open_tab.await_args.args[2]) == [
+        "/tools/local codex", "--model", "gpt-6.3-astra", "-c", f'model_reasoning_effort="{effort}"', prompt]

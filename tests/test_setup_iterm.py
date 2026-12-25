@@ -1,4 +1,5 @@
 from pathlib import Path
+import plistlib
 import subprocess
 
 import pytest
@@ -35,43 +36,131 @@ def test_tab_preferences_reuse_and_restore(tmp_path, monkeypatch):
     assert not backup.exists()
 
 
-def test_upgrade_waits_for_closed_app(tmp_path, monkeypatch):
-    app = tmp_path / "iTerm.app"
+def write_iterm_app(app, version):
     executable = app / "Contents/MacOS/iTerm2"
-    executable.parent.mkdir(parents=True)
+    executable.parent.mkdir(parents=True, exist_ok=True)
     executable.touch()
+    if version is not None:
+        (app / "Contents/Info.plist").write_bytes(plistlib.dumps({
+            "CFBundleIdentifier": "com.googlecode.iterm2",
+            "CFBundleShortVersionString": version,
+        }))
+
+
+@pytest.mark.parametrize("version", ["3.7.10", None])
+def test_existing_app_requires_known_compatible_version(tmp_path, monkeypatch, version):
+    app = tmp_path / "iTerm.app"
+    write_iterm_app(app, version)
+
+    def unexpected_command(*args, **kwargs):
+        pytest.fail(f"Unexpected command: {args}")
+
+    monkeypatch.setattr(setup_iterm, "brew_path", unexpected_command)
+    monkeypatch.setattr(setup_iterm, "run", unexpected_command)
+    if version is None:
+        with pytest.raises(setup_iterm.SetupError):
+            setup_iterm.ensure_app((tmp_path,))
+    else:
+        assert setup_iterm.ensure_app((tmp_path,)) == app
+
+
+@pytest.mark.parametrize("allow_update, running", [(False, False), (True, True)])
+def test_old_app_cannot_upgrade_without_permission_or_while_running(
+    tmp_path, monkeypatch, allow_update, running,
+):
+    app = tmp_path / "iTerm.app"
+    write_iterm_app(app, "3.5.9")
     monkeypatch.setattr(setup_iterm, "brew_path", lambda: "/fake/brew")
+    monkeypatch.setattr(setup_iterm, "iterm_running", lambda: running)
+
+    def run(*args, **kwargs):
+        assert args == ("/fake/brew", "list", "--cask", "--versions", "iterm2")
+        return subprocess.CompletedProcess(args, 0, stdout=b"iterm2 3.5.9")
+
+    monkeypatch.setattr(setup_iterm, "run", run)
+    with pytest.raises(setup_iterm.SetupError):
+        if allow_update:
+            setup_iterm.ensure_app((tmp_path,), allow_update=True)
+        else:
+            setup_iterm.ensure_app((tmp_path,))
+
+
+@pytest.mark.parametrize("upgraded_version", ["3.7.10", "3.5.9"])
+def test_upgrade_closed_app_checks_bundle_version(tmp_path, monkeypatch, upgraded_version):
+    app = tmp_path / "iTerm.app"
+    write_iterm_app(app, "3.5.9")
+    monkeypatch.setattr(setup_iterm, "brew_path", lambda: "/fake/brew")
+    monkeypatch.setattr(setup_iterm, "iterm_running", lambda: False)
+    calls = []
+    list_cask = ("/fake/brew", "list", "--cask", "--versions", "iterm2")
+    upgrade_cask = ("/fake/brew", "upgrade", "--cask", "--greedy", "iterm2")
+
+    def run(*args, **kwargs):
+        calls.append(args)
+        if args == list_cask:
+            return subprocess.CompletedProcess(args, 0, stdout=b"iterm2 3.5.9")
+        assert args == upgrade_cask
+        write_iterm_app(app, upgraded_version)
+        return subprocess.CompletedProcess(args, 0)
+
+    monkeypatch.setattr(setup_iterm, "run", run)
+    if upgraded_version == "3.5.9":
+        with pytest.raises(setup_iterm.SetupError):
+            setup_iterm.ensure_app((tmp_path,), allow_update=True)
+    else:
+        assert setup_iterm.ensure_app((tmp_path,), allow_update=True) == app
+    assert calls == [list_cask, upgrade_cask]
+
+
+@pytest.mark.parametrize("version", ["3.7.10", None])
+def test_fresh_app_install_checks_bundle_version(tmp_path, monkeypatch, version):
+    monkeypatch.setattr(setup_iterm, "brew_path", lambda: "/fake/brew")
+    monkeypatch.setattr(setup_iterm, "iterm_running", lambda: False)
+    app = tmp_path / "iTerm.app"
+
+    def run(*args, **kwargs):
+        if args == ("/fake/brew", "list", "--cask", "--versions", "iterm2"):
+            return subprocess.CompletedProcess(args, 1, stdout=b"")
+        assert args == ("/fake/brew", "install", "--cask", "iterm2")
+        write_iterm_app(app, version)
+        return subprocess.CompletedProcess(args, 0)
+
+    monkeypatch.setattr(setup_iterm, "run", run)
+    if version is None:
+        with pytest.raises(setup_iterm.SetupError):
+            setup_iterm.ensure_app((tmp_path,))
+        assert app.is_dir()
+    else:
+        assert setup_iterm.ensure_app((tmp_path,)) == app
+
+
+@pytest.mark.parametrize("signature_valid", [True, False])
+def test_check_installed_browser_plugin_requires_valid_signature(tmp_path, monkeypatch, signature_valid):
+    plugin = tmp_path / setup_iterm.PLUGIN_NAME
+    info = plugin / "Contents/Info.plist"
+    info.parent.mkdir(parents=True)
+    info.write_bytes(plistlib.dumps({
+        "CFBundleIdentifier": "com.googlecode.iterm2.iTermBrowserPlugin",
+        "CFBundleShortVersionString": "1.0",
+    }))
     calls = []
 
     def run(*args, **kwargs):
         calls.append(args)
-        return subprocess.CompletedProcess(args, 0, stdout=b"iterm2 3.7.10")
-
-    monkeypatch.setattr(setup_iterm, "run", run)
-    monkeypatch.setattr(setup_iterm, "iterm_running", lambda: True)
-    assert setup_iterm.ensure_app((tmp_path,)) == app
-    assert calls == [("/fake/brew", "list", "--cask", "--versions", "iterm2")]
-    monkeypatch.setattr(setup_iterm, "iterm_running", lambda: False)
-    setup_iterm.ensure_app((tmp_path,))
-    assert calls[-1] == ("/fake/brew", "upgrade", "--cask", "--greedy", "iterm2")
-
-
-def test_fresh_app_install(tmp_path, monkeypatch):
-    monkeypatch.setattr(setup_iterm, "brew_path", lambda: "/fake/brew")
-    monkeypatch.setattr(setup_iterm, "iterm_running", lambda: False)
-    app = tmp_path / "iTerm.app"
-
-    def run(*args, **kwargs):
-        if args[1] == "list":
-            return subprocess.CompletedProcess(args, 1, stdout=b"")
-        assert args == ("/fake/brew", "install", "--cask", "iterm2")
-        executable = app / "Contents/MacOS/iTerm2"
-        executable.parent.mkdir(parents=True)
-        executable.touch()
+        if not signature_valid:
+            raise subprocess.CalledProcessError(1, args)
         return subprocess.CompletedProcess(args, 0)
 
     monkeypatch.setattr(setup_iterm, "run", run)
-    assert setup_iterm.ensure_app((tmp_path,)) == app
+    if signature_valid:
+        setup_iterm.check_plugin(tmp_path)
+    else:
+        with pytest.raises(setup_iterm.SetupError, match="подпись Browser Plugin"):
+            setup_iterm.check_plugin(tmp_path)
+    assert calls == [(
+        "/usr/bin/codesign", "--verify", "--deep", "--strict",
+        "-R=" + setup_iterm.PLUGIN_REQUIREMENT, str(plugin),
+    )]
 
 
 @pytest.mark.parametrize("reject", [None, "hash", "codesign", "spctl"])
@@ -120,7 +209,6 @@ def test_custom_preferences_remain_under_user_control(tmp_path, monkeypatch):
 def test_browser_profiles_are_reusable_and_follow_port(tmp_path, monkeypatch):
     from importlib.machinery import SourceFileLoader
     from importlib.util import module_from_spec, spec_from_loader
-    import plistlib
 
     script = Path(__file__).resolve().parents[1] / "bin/taskbot-terminal"
     loader = SourceFileLoader("taskbot_terminal", str(script))

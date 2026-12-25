@@ -10,6 +10,8 @@ from pathlib import Path
 
 from aiohttp import web
 
+from .instance import SUFFIX, INSTANCE
+
 PROFILE = Path.home() / "Library/Application Support/iTerm2/DynamicProfiles/taskbot-graphite.json"
 NAME = "TaskBot Graphite"
 GUID = "FC8A1820-33BE-4BCA-9405-A88A9A67132C"
@@ -70,8 +72,8 @@ def document(size):
 
 def themed_document(theme, size):
     profile = document(size)["Profiles"][0]
-    profile["Name"] = f"TaskBot {THEME_NAMES[theme]} {size}"
-    profile["Guid"] = str(uuid.uuid5(uuid.UUID(GUID), f"{theme}:{size}")).upper()
+    profile["Name"] = (f"TaskBot Codex {INSTANCE[:8]}" if INSTANCE else "TaskBot") + f" {THEME_NAMES[theme]} {size}"
+    profile["Guid"] = str(uuid.uuid5(uuid.UUID(GUID), f"{theme}:{size}{SUFFIX}")).upper()
     if theme != "graphite":
         keys = ("Background", "Foreground", "Bold", "Cursor", "Cursor Text", "Selection")
         for key, rgb in zip(keys, THEME_COLORS[theme]):
@@ -83,7 +85,7 @@ def themed_document(theme, size):
 
 
 def theme_path(theme, size):
-    return PROFILE.with_name(f"taskbot-{theme}-{size}.json")
+    return PROFILE.with_name(f"taskbot-{theme}-{size}{SUFFIX}.json")
 
 
 def matches_profile(path, expected):
@@ -138,7 +140,7 @@ def cleanup_profiles(db, keep_guid=None):
     """Remove theme files created by this installation and still unchanged."""
     profiles = owned_profiles(db)
     allowed_paths = {
-        str(theme_path(theme, size)): uuid.uuid5(uuid.UUID(GUID), f"{theme}:{size}").hex
+        str(theme_path(theme, size)): uuid.uuid5(uuid.UUID(GUID), f"{theme}:{size}{SUFFIX}").hex
         for theme in THEME_NAMES for size in SIZES
     }
     try:
@@ -228,7 +230,7 @@ def profile_name(theme, size):
     expected = themed_document(theme, size)
     if matches_profile(theme_path(theme, size), expected):
         return expected["Profiles"][0]["Name"]
-    if theme == "graphite" and matches_profile(PROFILE, document(size)):
+    if not INSTANCE and theme == "graphite" and matches_profile(PROFILE, document(size)):
         return NAME
     return ""
 

@@ -10,12 +10,14 @@ let taskbotPath = projectPath + "/bin/taskbot"
 let dataPath = Bundle.main.object(forInfoDictionaryKey: "TaskBotDataPath") as? String
     ?? home + "/Library/Application Support/TaskBot"
 let dbPath = dataPath + "/tg-inbox.db"
-let logPath = home + "/Library/Logs/TaskBot/tg-inbox.log"
+let logPath = Bundle.main.object(forInfoDictionaryKey: "TaskBotLogPath") as? String
+    ?? home + "/Library/Logs/TaskBot/tg-inbox.log"
 let cardURLTemplate = Bundle.main.object(forInfoDictionaryKey: "TaskBotCardURL") as? String
 let botURL = (Bundle.main.object(forInfoDictionaryKey: "TaskBotUsername") as? String).flatMap {
     URL(string: "tg://resolve?domain=" + $0)
 }
-let launchdLabel = "gui/\(getuid())/local.taskbot.bot"
+let botLabel = Bundle.main.object(forInfoDictionaryKey: "TaskBotLaunchdLabel") as? String ?? "local.taskbot.bot"
+let launchdLabel = "gui/\(getuid())/\(botLabel)"
 
 struct BotTask: Identifiable {
     let id: Int

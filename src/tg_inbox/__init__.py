@@ -8,7 +8,7 @@ def main() -> None:
     from .bot import App
     from .config import load
 
-    log_dir = Path.home() / "Library/Logs/TaskBot"
+    from .instance import LOG_DIR as log_dir
     log_dir.mkdir(parents=True, exist_ok=True)
     # Тексты сообщений и токен в лог не пишем — только события и ошибки
     logging.basicConfig(

@@ -11,7 +11,9 @@ import sys
 import time
 from urllib.request import build_opener, ProxyHandler, HTTPRedirectHandler
 
-from dotenv import dotenv_values, set_key
+from dotenv import set_key
+
+from .instance import INSTANCE, WEB, BOT
 
 ROOT = Path(__file__).resolve().parents[2]
 ENV = ROOT / ".env"
@@ -50,6 +52,10 @@ def available(port):
 
 
 def choose_port(values, running):
+    if INSTANCE and not values.get("WEB_PORT") and not running:
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            return listener.getsockname()[1]
     port = int(values.get("WEB_PORT") or "8765")
     if not 1024 <= port <= 65535:
         raise SystemExit("Проверь WEB_PORT. Допустимы порты от 1024 до 65535.")
@@ -87,7 +93,7 @@ def ready(url):
         try:
             with client.open(url + "/api/onboarding", timeout=1) as response:
                 state = json.load(response)
-            if isinstance(state, dict) and "tools" in state and "auto_default" in state:
+            if isinstance(state, dict) and (not INSTANCE or state.get("instance") == INSTANCE) and "tools" in state and "auto_default" in state:
                 return
         except (OSError, ValueError):
             pass
@@ -100,25 +106,30 @@ def main():
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--no-open", action="store_true")
     parser.add_argument("--telegram", action="store_true")
+    parser.add_argument("--keep-window-size", action="store_true")
     parser.add_argument("--iterm", action="store_true")
     parser.add_argument("--restore-iterm", action="store_true")
     parser.add_argument("--model")
-    parser.add_argument("--effort", choices=("low", "medium"))
+    from .session_model import SESSION_EFFORTS
+    parser.add_argument("--effort", choices=SESSION_EFFORTS)
     args = parser.parse_args()
+    if args.keep_window_size and (not args.iterm or args.restore_iterm):
+        parser.error("--keep-window-size требует --iterm")
     if args.restore_iterm:
         run(sys.executable, "-m", "tg_inbox.setup_iterm", "--restore")
         return
     if ENV.is_symlink():
         raise SystemExit("Проверь .env, это ссылка.")
-    values = dotenv_values(ENV, interpolate=False)
+    from .config import read_local_env, telegram_credentials
+    values = read_local_env(ENV)
     # launchd reads this installation's file, not credentials inherited from another shell.
     for key in ("TELEGRAM_BOT_TOKEN", "OWNER_USER_ID", "BOT_USERNAME", "WEB_PORT",
                 "TASKBOT_SESSION_MODEL", "TASKBOT_SESSION_EFFORT", "TASKBOT_PROJECT_MODELS"):
         os.environ.pop(key, None)
-    paired = bool(values.get("TELEGRAM_BOT_TOKEN") and values.get("OWNER_USER_ID"))
+    paired = bool(telegram_credentials(values)[0])
     if args.check:
         print("Telegram настроен" if paired else "Telegram не подключён")
-        print("Панель запущена" if loaded("local.taskbot.web") else "Панель остановлена")
+        print("Панель запущена" if loaded(WEB) else "Панель остановлена")
         return
     if args.model is not None:
         from .session_model import validate_session_model
@@ -126,9 +137,9 @@ def main():
             validate_session_model(args.model, args.effort or "medium")
         except ValueError as exc:
             parser.error(str(exc))
-    active = own_service("local.taskbot.web")
+    active = own_service(WEB)
     if args.telegram:
-        bot_active = own_service("local.taskbot.bot")
+        bot_active = own_service(BOT)
         if bot_active and not paired:
             raise SystemExit("Сначала проверь работающий Telegram-процесс. Подключение второго бота отменено.")
     port = choose_port(values, active)
@@ -150,9 +161,10 @@ def main():
             set_key(str(ENV), key, value)
             changed = True
     run(sys.executable, "-c", "from tg_inbox.config import load; load(False)")
-    link_commands()
+    if not INSTANCE:
+        link_commands()
     if active and changed:
-        run("launchctl", "kickstart", "-k", DOMAIN + "/local.taskbot.web")
+        run("launchctl", "kickstart", "-k", DOMAIN + "/" + WEB)
     run(CLI, "web-on")
     url = f"http://127.0.0.1:{port}"
     ready(url)
@@ -161,7 +173,8 @@ def main():
     if subprocess.run([codex, "login", "status"], capture_output=True).returncode:
         pending.append("Войди в Codex через codex login и повтори проверку.")
     if args.iterm:
-        result = subprocess.run([sys.executable, "-m", "tg_inbox.setup_iterm"], cwd=ROOT)
+        options = ["--keep-window-size"] if args.keep_window_size else []
+        result = subprocess.run([sys.executable, "-m", "tg_inbox.setup_iterm", *options], cwd=ROOT)
         if result.returncode:
             pending.append("Заверши настройку iTerm2 по подсказке выше и повтори ./install --iterm.")
     if not args.no_open:
@@ -176,7 +189,7 @@ def main():
         run(sys.executable, "-m", "tg_inbox.setup_telegram")
         run(CLI, "bot-on")
         time.sleep(2)
-        status = subprocess.run(["launchctl", "print", DOMAIN + "/local.taskbot.bot"],
+        status = subprocess.run(["launchctl", "print", DOMAIN + "/" + BOT],
                                 capture_output=True, text=True)
         if status.returncode or "state = running" not in status.stdout:
             pending.append("Бот не запустился. Проверь журнал Telegram локально, не публикуй токен.")

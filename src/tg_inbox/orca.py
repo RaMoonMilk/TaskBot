@@ -13,9 +13,9 @@ from .sessions import SESSION_RE
 
 log = logging.getLogger(__name__)
 
-CODEX_SESSION_MODEL = "gpt-6.2-sol"
+CODEX_SESSION_MODEL = "gpt-6.3-astra"
 CODEX_SESSION_EFFORT = "medium"
-CODEX_COORDINATOR_MODELS = {"sol": CODEX_SESSION_MODEL, "astra": "gpt-6.3-astra"}
+CODEX_COORDINATOR_MODELS = {"sol": "gpt-6.2-sol", "astra": "gpt-6.3-astra"}
 
 # Orca пишет сюда состояние агентов из хуков агентов, в том числе ID сессии для каждой вкладки
 HOOK_STATUS = Path.home() / "Library/Application Support/orca/agent-hooks/last-status.json"
@@ -125,8 +125,9 @@ def brief(task, links: list[dict], project: str) -> str:
 
 
 class Orca:
-    def __init__(self, orca_bin: str):
+    def __init__(self, orca_bin: str, codex_bin: str = "codex"):
         self.bin = orca_bin
+        self.codex_bin = codex_bin
         self._terms: list[dict] = []
         self._terms_at = 0.0
         self._terms_lock = asyncio.Lock()
@@ -283,6 +284,12 @@ class Orca:
 
     async def start_agent(self, worktree_id: str, title: str, prompt: str, *,
                           effort: str = CODEX_SESSION_EFFORT, model: str = CODEX_SESSION_MODEL) -> dict:
+        # Orca's bundled effort list can lag behind the local Codex catalog.
+        if effort not in ("low", "medium", "high", "xhigh", "max", "ultra"):
+            args = [self.codex_bin, "--model", model, "-c", f'model_reasoning_effort="{effort}"', prompt]
+            binding = await self.open_tab(worktree_id, title, shlex.join(args))
+            binding["opened_at"] = time.time()
+            return binding
         r = await self._call("agent", "launch", "--agent", "codex", "--surface", "terminal",
                              "--model", model, "--effort", effort,
                              "--worktree", f"id:{worktree_id}", "--prompt", prompt, "--focus", timeout=120)

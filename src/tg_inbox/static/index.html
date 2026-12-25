@@ -140,7 +140,7 @@
   .sel.chipish select { width: auto; max-width: 220px; background: transparent; border-radius: 999px; padding: 1px 24px 1px 10px; font-size: .86rem; font-weight: 600; color: var(--strong); line-height: 1.5; }
   .sel.chipish select:hover { border-color: var(--accent); }
 
-  /* --- шапка: одна тонкая строка; на узком экране вторая — проект, поиск, «+» --- */
+  /* --- шапка: одна тонкая строка; на узком экране вторая — проект и поиск --- */
   .top { position: sticky; top: 0; z-index: 10; background: var(--deep); border-bottom: 1px solid var(--border); }
   .bar { display: flex; flex-direction: column; padding: 0 10px; max-width: 1480px; margin: 0 auto; }
   .row1, .row2 { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -151,7 +151,6 @@
   .logo .bub { fill: var(--accent); }
   .logo .tick { fill: none; stroke: var(--deep); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .sp { flex: 1 1 0; min-width: 0; }
-  .spinning .ico svg { animation: spin .8s linear infinite; }
 
   .tabs { align-self: stretch; display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .tabs::-webkit-scrollbar { display: none; }
@@ -170,7 +169,6 @@
   .search kbd { position: absolute; right: 7px; pointer-events: none; }
   .search input:focus ~ kbd, .search input:not(:placeholder-shown) ~ kbd { display: none; }
   #auto-help-btn { flex: none; font-weight: 600; }
-  #add-btn { padding: 4px 11px 4px 8px; flex: none; }
   #hub-btn, #adopt-btn, #agent-terminal-box, #hub-desk-btn { flex: none; }
   #agent-terminal { padding: 3px 21px 3px 7px; font-size: .86rem; }
   #adopt-box { margin-bottom: 8px; }
@@ -178,11 +176,11 @@
 
   /* до 560 px: только значки, без подписей */
   @media (max-width: 559px) {
-    .bname, #h-bot .lbl, #h-bot b, #collect-btn .t, #theme-btn .t, #add-btn .t, #hub-btn .t, #adopt-btn .t, #hub-desk-btn .t { display: none; }
+    .bname, #h-bot .lbl, #h-bot b, #theme-btn .t, #hub-btn .t, #adopt-btn .t, #hub-desk-btn .t { display: none; }
     /* от чипа остаётся одна чистая точка: без рамки и ореола, иначе выходят кружки в кружке */
     #h-bot { border: 0; padding: 0 4px; }
     #h-bot .dot { width: 9px; height: 9px; box-shadow: none; }
-    #collect-btn, #theme-btn, #add-btn, #hub-btn, #adopt-btn, #hub-desk-btn, #open-window-btn { width: 30px; height: 30px; padding: 0; justify-content: center; }
+    #theme-btn, #hub-btn, #adopt-btn, #hub-desk-btn, #open-window-btn { width: 30px; height: 30px; padding: 0; justify-content: center; }
     .tabs button { padding: 0 8px; }
     .sel.chipish { flex: 0 1 40%; }
     .sel.chipish select { width: 100%; max-width: none; }
@@ -201,15 +199,13 @@
   }
   /* на средней ширине подписи новых кнопок не влезают в строку шапки */
   @media (min-width: 1320px) and (max-width: 1599px) {
-    #hub-btn .t, #adopt-btn .t, #collect-btn .t, #hub-desk-btn .t, #theme-btn .t { display: none; }
-    #hub-btn, #adopt-btn, #collect-btn, #hub-desk-btn, #theme-btn { width: 30px; height: 30px; padding: 0; justify-content: center; }
+    #hub-btn .t, #adopt-btn .t, #hub-desk-btn .t, #theme-btn .t { display: none; }
+    #hub-btn, #adopt-btn, #hub-desk-btn, #theme-btn { width: 30px; height: 30px; padding: 0; justify-content: center; }
   }
   @media (min-width: 1320px) {
     .search { order: 4; flex: 0 1 340px; }
-    #add-btn { order: 5; }
     .sp { order: 6; }
     #h-bot { order: 7; }
-    #collect-btn { order: 8; }
     #hub-desk-btn, #open-window-btn, #auto-help-btn, #theme-btn { order: 9; }
   }
 
@@ -262,6 +258,7 @@
   /* --- формы правки и добавления --- */
   .edit { display: grid; gap: 8px; min-width: 0; }
   .edit > .h { margin: 0; }
+  .edit .edit-details { field-sizing: content; min-width: 0; width: 100%; resize: none; overflow-y: hidden; }
   .fld { display: grid; gap: 3px; min-width: 0; }
   .fld > .h { margin: 0; }
   .cols { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -308,6 +305,9 @@
   .card-group-label { font-size: .8rem; color: var(--muted); line-height: 1.55; }
   .artifact-chip { border: 1px solid var(--border); }
   .artifact-chip .ico { flex: none; }
+  .artifact-create { color:var(--blue); background:transparent; font-size:12px; padding:3px 8px; border:1px solid var(--border); border-radius:8px; }
+  .artifact-create:hover { background:color-mix(in srgb,var(--blue) 10%,transparent); }
+  .artifact-create:disabled { color:var(--muted); }
   .artifact-edit { display: grid; gap: 5px; }
   .artifact-edit .btns { justify-content: flex-start; }
   .chat { display: grid; gap: 6px; }
@@ -330,9 +330,12 @@
   .chat-image-dialog { width: fit-content; max-width: 94vw; }
   .chat-image-dialog .cf-head { justify-content: space-between; margin-bottom: 6px; }
   .chat-image-dialog > img { display: block; max-width: 100%; max-height: 75vh; object-fit: contain; }
-  .chat-voice { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
   .chat-status, .chat-line p { margin: 0; overflow-wrap: anywhere; }
   .chat-status.error { color: var(--bad-ink); }
+  #chat-example { margin-left:auto; flex:none; color:var(--muted); font-size:.8rem; min-height:0; }
+  #chat-example:hover, #chat-example:focus-visible { color:var(--strong); text-decoration:underline; }
+  #chat-example-text { margin:6px 0; padding:10px 12px; border-left:2px solid var(--blue); background:var(--deep);
+    border-radius:0 8px 8px 0; white-space:pre-wrap; overflow-wrap:anywhere; font-size:.93rem; line-height:1.48; }
   .chat-history summary { width: fit-content; cursor: pointer; color: var(--muted); }
   .chat-lines { display: grid; gap: 5px; max-height: 18rem; overflow: auto; margin-top: 4px; }
   .chat-line { display: grid; min-width: 0; gap: 4px; padding: 6px 8px; border-radius: 7px; background: var(--deep); }
@@ -509,7 +512,7 @@
   .boot .rows > .task { animation: rise .26s ease-out both; animation-delay: calc(var(--i, 0) * 24ms); }
   @media (prefers-reduced-motion: reduce) {
     .boot .col > *, .boot .rows > .task { animation: none; }
-    .sk span, .spin, .spinning .ico svg { animation-duration: 2.4s; }
+    .sk span, .spin { animation-duration: 2.4s; }
     .agent.work .ico, #hub-btn.work .ico { animation: none; }
     .toast, button { transition: none; }
     html.theming, html.theming *, html.theming *::before, html.theming *::after { transition: none !important; }
@@ -607,8 +610,7 @@ const Look = (() => {
         <button type="button" data-tab="all" aria-pressed="false">Все <span class="n mono"></span></button>
       </nav>
       <span class="sp"></span>
-      <span class="chip st meta" id="h-bot" title="Состояние бота" hidden><i class="dot"></i><span class="lbl">бот</span> <b>…</b></span>
-      <button type="button" id="collect-btn" aria-label="Собрать ссылки" title="Собрать ссылки по всем задачам: карточки и PR из текста, сессий агентов и GitHub"><span data-icon="refresh"></span><span class="t">Собрать ссылки</span></button>
+      <span class="chip st meta" id="h-bot" title="Состояние Telegram-бота" hidden><i class="dot"></i><span class="lbl">Telegram-бот</span> <b>…</b></span>
       <button type="button" id="hub-desk-btn" aria-label="Открыть Hub Desk" title="Открыть Hub Desk" hidden><span data-icon="ext"></span><span class="t">Hub Desk</span></button>
       <button type="button" class="icon" id="open-window-btn" aria-label="Открыть TaskBot в отдельном окне" title="Открыть TaskBot в отдельном окне"><span data-icon="ext"></span></button>
       <button type="button" id="tik-start" aria-label="Знакомство с TaskBot" title="Тик · Знакомство с TaskBot" disabled><img src="/onboarding/tik.png" alt=""></button>
@@ -634,10 +636,9 @@ const Look = (() => {
       <label class="search">
         <span class="sr">Поиск по задачам</span>
         <span data-icon="search"></span>
-        <input id="search" autocomplete="off" placeholder="Поиск: DEMO-123, логи, PR…">
+        <input id="search" autocomplete="off" placeholder="Поиск по задачам…">
         <kbd aria-hidden="true">/</kbd>
       </label>
-      <button type="button" class="primary" id="add-btn" aria-label="Добавить задачу" title="Добавить задачу" disabled><span data-icon="plus"></span><span class="t">Задача</span></button>
     </div>
   </div>
 </header>
@@ -649,31 +650,28 @@ const Look = (() => {
         <div class="chat-head">
           <h2 id="chat-title">TaskBot AI</h2>
           <span class="muted small" id="chat-project">Проект: —</span>
+          <button type="button" class="link" id="chat-example" aria-controls="chat-example-text" aria-expanded="false" title="Открыть или скрыть пример задачи с PR">Пример, как ставить задачи</button>
         </div>
         <form id="chat-form" class="chat-form">
-          <textarea id="chat-input" rows="1" aria-label="Сообщение TaskBot AI" title="Перетащи сюда скриншот или вставь его через ⌘V" enterkeyhint="send" placeholder="Например: закрепи ссылку https://example.com" disabled></textarea>
-          <button type="button" class="icon" id="chat-mic" title="Записать голосовое сообщение" aria-label="Записать голосовое сообщение" disabled><span data-icon="mic"></span></button>
+          <textarea id="chat-input" rows="1" aria-label="Сообщение TaskBot AI" title="Перетащи сюда скриншот или вставь его через ⌘V" enterkeyhint="send" placeholder="Новая задача, нужно доделать загрузку файлов после ревью…" disabled></textarea>
           <button type="submit" class="icon primary" id="chat-send" title="Отправить · Enter" aria-label="Отправить" disabled><span data-icon="send"></span></button>
         </form>
         <div class="chat-images" id="chat-draft-images" aria-label="Прикреплённые изображения"></div>
-        <div class="chat-voice" id="chat-voice" hidden>
-          <button type="button" id="chat-stop" class="primary"><span data-icon="stop"></span><span id="chat-stop-label">Стоп и отправить</span></button>
-          <button type="button" id="chat-cancel" class="ghost">Отменить</button>
-        </div>
         <p id="chat-status" class="chat-status muted small" role="status" hidden></p>
+        <div id="chat-example-text" hidden>Новая задача, нужно доделать загрузку файлов
+https://git.example.com/studio/web/pull/128
+WEB-42 · Загрузка нескольких файлов · PR #128
+
+Тут у меня основная часть уже готова, но остались комменты по ревью. Разбери их и поправь, пожалуйста. Сейчас если дважды нажать «Загрузить», один и тот же файл уходит два раза.
+
+Ещё нужно добавить повтор после обрыва сети. Проверь, что файлы, которые уже загрузились, не отправляются заново.
+https://issues.example.com/WEB-57</div>
         <details class="chat-history" id="chat-history">
           <summary class="small">История</summary>
           <div class="chat-lines" id="chat-lines" aria-live="polite"></div>
         </details>
       </section>
       <div class="linker" id="adopt-box" hidden></div>
-      <form class="card edit" id="add-form" hidden>
-        <h2 class="h">Новая задача <span class="r muted" id="add-proj"></span></h2>
-        <label class="fld"><span class="h">Задача</span><input id="add-title" placeholder="Что сделать"></label>
-        <label class="fld"><span class="h">Детали</span><textarea id="add-details" placeholder="Детали, ключ карточки, номер PR"></textarea></label>
-        <label class="fld"><span class="h">Срок</span><input id="add-due" placeholder="Необязательно"></label>
-        <div class="btns"><button type="submit" class="primary">Добавить</button><button type="button" class="ghost" id="add-cancel">Отмена</button></div>
-      </form>
       <section class="list" aria-label="Список задач">
         <ul class="rows" id="tasks">
           <li class="sk"><span style="width:58%"></span><span style="width:84%"></span></li>
@@ -685,12 +683,12 @@ const Look = (() => {
 
     <aside class="col" aria-label="Бот, PR и ссылки">
       <section class="card" aria-label="Бот">
-        <h2 class="h">Бот <span class="r mono" id="bot-pid"></span></h2>
+        <h2 class="h">Telegram-бот <span class="r mono" id="bot-pid"></span></h2>
         <div class="botrow">
           <span class="dot" id="bot-dot"></span>
           <span class="bstate" id="bot-label">…</span>
           <button type="button" id="bot-toggle" hidden></button>
-          <button type="button" class="icon" id="bot-restart" aria-label="Перезапустить бота" title="Перезапустить бота" disabled><span data-icon="refresh"></span></button>
+          <button type="button" class="icon" id="bot-restart" aria-label="Перезапустить Telegram-бота" title="Перезапустить Telegram-бота" disabled><span data-icon="refresh"></span></button>
         </div>
       </section>
 
@@ -784,18 +782,14 @@ const ICONS = {
   chev: 'm6 3.5 4.5 4.5L6 12.5',
   trash: ['M3 4.5h10', 'M6.5 4.5V3a.5.5 0 0 1 .5-.5h2a.5.5 0 0 1 .5.5v1.5', 'm4.5 4.5.6 8.2a1 1 0 0 0 1 .8h3.8a1 1 0 0 0 1-.8l.6-8.2', 'M6.8 7v4M9.2 7v4'],
   terminal: ['M4.5 3h7A1.5 1.5 0 0 1 13 4.5v7a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 3 11.5v-7A1.5 1.5 0 0 1 4.5 3Z', 'm5.6 6.4 2 1.6-2 1.6', 'M8.8 10.2h1.8'],
-  compact: 'M6.5 2.5v4h-4M9.5 13.5v-4h4',
   link: ['M6.9 9.1a2.6 2.6 0 0 0 3.7 0l2.2-2.2a2.6 2.6 0 0 0-3.7-3.7l-.7.7', 'M9.1 6.9a2.6 2.6 0 0 0-3.7 0L3.2 9.1a2.6 2.6 0 0 0 3.7 3.7l.7-.7'],
-  edit: ['M10.6 2.9a1.5 1.5 0 0 1 2.1 2.1L5.7 12 2.8 12.7l.7-2.9Z', 'm9.5 4 2.1 2.1'],
   power: ['M8 2.2v5.3', 'M4.9 4.4a4.9 4.9 0 1 0 6.2 0'],
   ext: 'M9.5 2.5h4v4M13.5 2.5 8 8M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3',
   clock: ['M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z', 'M8 5v3.2l2 1.2'],
   warn: 'M8 2.5 14 13H2L8 2.5ZM8 6.5v3M8 11.3v.2',
   star: 'm8 2.3 1.7 3.5 3.8.5-2.8 2.7.7 3.8L8 11l-3.4 1.8.7-3.8-2.8-2.7 3.8-.5Z',
   undo: ['m5.5 3.2-3 3 3 3', 'M2.5 6.2h6.8a3.6 3.6 0 0 1 0 7.2H7.5'],
-  mic: ['M5.7 4a2.3 2.3 0 0 1 4.6 0v3a2.3 2.3 0 0 1-4.6 0Z', 'M3.5 7a4.5 4.5 0 0 0 9 0M8 11.5v2.8M6 14.3h4'],
   send: 'M2.2 7.2 14 2l-4.6 12-2.2-5-5-1.8ZM7.2 9 14 2',
-  stop: 'M5 5h6v6H5Z',
 };
 const SVG_NS = 'http://www.w3.org/2000/svg';
 function icon(name, cls = '') {
@@ -852,7 +846,6 @@ const expanded = new Set(); // задачи, где длинное описан�
 let linking = null;       // {id, items} — выбор открытой вкладки агента для привязки
 let busy = new Set();     // задачи, у которых сейчас запускается агент
 let draft = null;         // несохранённый текст формы правки: переживает перерисовку списка
-let adding = false;       // задача уже отправляется: второй Enter не создаст дубль
 // Выбранный проект ('' = все) у каждой вкладки свой и живёт в её адресе: панель открыта в нескольких окнах Orca,
 // выбор в одном не должен менять другое, а F5 и восстановление вкладки — сбрасывать его. Orca запоминает адрес и после replaceState
 let project = new URLSearchParams(location.search).get('project');
@@ -872,6 +865,14 @@ window.taskbotSetupRequest = (module) => module === undefined
   ? api('/api/setup')
   : api('/api/setup/' + encodeURIComponent(module), {
       terminal: agentTerminal === 'iterm' ? 'iterm' : 'terminal',
+      ...(module === 'automation' ? { project: $('project').value } : {}),
+    });
+
+window.taskbotAutoProfileRequest = (project, change) => change === undefined
+  ? api('/api/auto-profile?' + new URLSearchParams({ project }))
+  : api('/api/auto-profile', { project, ...change }).then(data => {
+      if (['apply-links', 'rollback-links'].includes(change.action)) void refresh(true);
+      return data;
     });
 
 async function api(path, body) {
@@ -915,7 +916,7 @@ let lastHubResponse = 0;
 let autoEpoch = 0;
 
 function taskFormsOpen() {
-  return editing !== null || linking !== null || !$('add-form').hidden || !$('links-edit').hidden;
+  return editing !== null || linking !== null || !$('links-edit').hidden;
 }
 
 function applyHubState(request, payload) {
@@ -971,7 +972,6 @@ function render() {
   // выбранного проекта больше нет в списке: показываем все, а не пустой экран
   if (project && !projectNames().includes(project)) project = '';
   pinProject();
-  $('add-btn').disabled = false; // до первого ответа проект неизвестен — задачу добавлять рано
   renderTabs(); renderProjects(); renderChat(); renderHub(); renderAdopt(); renderTasks(); renderBot(); renderNotifications(); renderPings(); renderPRs(); renderLinks(); renderStatus();
   const open = state.tasks.filter((t) => t.status === 'open').length;
   document.title = open ? `(${open}) TaskBot` : 'TaskBot';
@@ -986,10 +986,10 @@ function renderStatus() {
   const chip = $('h-bot'), on = !!state.bot.running;
   chip.hidden = false;
   chip.className = 'chip st meta ' + (!online ? 'bad' : on ? 'ok' : '');
-  chip.querySelector('.lbl').textContent = online ? 'бот' : 'панель';
+  chip.querySelector('.lbl').textContent = online ? 'Telegram-бот' : 'панель';
   chip.querySelector('b').textContent = !online ? 'нет связи' : on ? 'работает' : 'выключен';
   // на узком экране от чипа остаётся точка — состояние читается из подсказки и подписи
-  chip.title = chip.ariaLabel = `${online ? 'Бот' : 'Панель'}: ${chip.querySelector('b').textContent}`;
+  chip.title = chip.ariaLabel = `${online ? 'Telegram-бот' : 'Панель'}: ${chip.querySelector('b').textContent}`;
   if (!online) $('bot-label').textContent = 'Панель не отвечает';
 }
 
@@ -1001,6 +1001,7 @@ function renderBot() {
   const toggle = $('bot-toggle');
   toggle.hidden = false;
   toggle.className = on ? '' : 'primary';
+  toggle.setAttribute('aria-label', on ? 'Выключить Telegram-бота' : 'Включить Telegram-бота');
   toggle.replaceChildren(icon('power'), on ? 'Выключить' : 'Включить');
   $('bot-restart').disabled = !on;
 }
@@ -1061,7 +1062,6 @@ const chatMiB = 1024 ** 2;
 const chatImageLabel = (number) => `[Image #${number}]`;
 let displayedDraftImages = null;
 let displayedImageBusy = null;
-const dictationHint = 'На macOS: включи «Диктовку» в настройках клавиатуры и используй её в поле ввода.';
 let chatScope = null;
 let chatOperation = null;
 let displayedChat = null;
@@ -1086,14 +1086,9 @@ function renderChat() {
   $('project').disabled = !!chatOperation;
   chatInput.disabled = !chatScope;
   chatInput.readOnly = !!chatOperation;
-  $('chat-mic').disabled = !chatScope || !!chatOperation;
   $('chat-send').disabled = !chatScope || !!chatOperation || (!chatInput.value.trim() && !chatScope.images.length);
   renderDraftImages();
   $('chat-history').hidden = !chatScope;
-  const voice = chatOperation?.voice;
-  $('chat-voice').hidden = !(voice && ['permission', 'recording', 'limit'].includes(voice.phase));
-  $('chat-stop').disabled = !voice || voice.phase === 'permission';
-  $('chat-stop-label').textContent = voice?.phase === 'limit' ? 'Отправить запись' : 'Стоп и отправить';
   const status = $('chat-status');
   status.textContent = chatScope?.status || '';
   status.hidden = !status.textContent;
@@ -1291,21 +1286,6 @@ async function sendChat(scope) {
   }
 }
 
-function closeChatMic(voice) {
-  clearTimeout(voice.timer);
-  voice.stream?.getTracks().forEach((track) => track.stop());
-}
-
-function cancelChatVoice(message = 'Запись отменена.', error = false) {
-  if (!chatOperation?.voice) return;
-  const { scope, voice } = chatOperation;
-  chatOperation = null;
-  clearTimeout(voice.timer);
-  if (voice.recorder?.state === 'recording') voice.recorder.stop();
-  closeChatMic(voice);
-  chatStatus(scope, message, error);
-}
-
 function chatDataURL(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -1313,68 +1293,6 @@ function chatDataURL(blob) {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(blob);
   });
-}
-
-async function submitChatVoice(operation) {
-  if (chatOperation !== operation) return;
-  const { scope, voice } = operation;
-  voice.phase = 'transcribing';
-  chatStatus(scope, 'Распознаю запись…');
-  try {
-    const blob = new Blob(voice.chunks, { type: voice.recorder.mimeType });
-    if (!blob.size) throw new Error('Запись пуста.');
-    const audio = (await chatDataURL(blob)).split(',')[1];
-    const { text } = await chatRequest('/api/chat/audio', { audio });
-    if (!text?.trim()) throw new Error('Речь не распознана.');
-    scope.draft = [scope.draft.trim(), text.trim()].filter(Boolean).join('\n');
-    if (scope === chatScope) {
-      chatInput.value = scope.draft;
-      resizeChatInput();
-    }
-    await sendChat(scope);
-  } catch (error) {
-    chatOperation = null;
-    chatStatus(scope, `Не удалось распознать запись. ${error.message} ${dictationHint}`, true);
-  }
-}
-
-async function startChatVoice() {
-  if (!chatScope || chatOperation) return;
-  const scope = chatScope;
-  const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg'];
-  const mimeType = window.MediaRecorder && types.find((type) => MediaRecorder.isTypeSupported(type));
-  if (!mimeType || !navigator.mediaDevices?.getUserMedia) {
-    return chatStatus(scope, 'Микрофон недоступен. ' + dictationHint, true);
-  }
-  const voice = { phase: 'permission', chunks: [] };
-  const operation = { scope, voice };
-  chatOperation = operation;
-  chatStatus(scope, 'Жду разрешения на микрофон…');
-  try {
-    voice.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    if (chatOperation !== operation) return closeChatMic(voice);
-    const recorder = voice.recorder = new MediaRecorder(voice.stream, { mimeType });
-    recorder.ondataavailable = (event) => { if (event.data.size) voice.chunks.push(event.data); };
-    recorder.onerror = () => {
-      if (chatOperation === operation) cancelChatVoice('Не удалось записать звук. ' + dictationHint, true);
-    };
-    recorder.onstop = () => {
-      closeChatMic(voice);
-      if (chatOperation !== operation) return;
-      if (voice.phase === 'recording') {
-        voice.phase = 'limit';
-        chatStatus(scope, 'Запись завершена. Её можно отправить или отменить.');
-      } else if (voice.phase === 'stopping') void submitChatVoice(operation);
-    };
-    recorder.start();
-    voice.phase = 'recording';
-    voice.timer = setTimeout(() => {
-      if (recorder.state === 'recording') recorder.stop();
-    }, 90000);
-    chatStatus(scope, 'Идёт запись, до 90 с. Стоп распознает и сразу отправит сообщение.');
-  } catch (error) {
-    if (chatOperation === operation) cancelChatVoice('Микрофон недоступен. ' + dictationHint, true);
-  }
 }
 
 // --- оркестратор проекта ---
@@ -1490,7 +1408,13 @@ function fitDetail(id, details, more) {
   more.hidden = !long;
   more.textContent = expanded.has(id) ? 'Свернуть' : 'Показать полностью';
 }
+function fitEditor(input) {
+  if (!input || CSS.supports('field-sizing', 'content')) return;
+  input.style.height = 'auto';
+  input.style.height = (input.scrollHeight + input.offsetHeight - input.clientHeight) + 'px';
+}
 function fitDetails() {
+  fitEditor(document.querySelector('#tasks .edit-details'));
   document.querySelectorAll('#tasks .more').forEach((more) => fitDetail(+more.closest('.task').dataset.id, more.previousElementSibling, more));
 }
 function toggleDetails(id, details, more) {
@@ -1499,6 +1423,36 @@ function toggleDetails(id, details, more) {
   // свернули из конца длинного текста — карточка уехала вверх, возвращаем её начало на экран
   const li = details.closest('.task');
   if (li.getBoundingClientRect().top < 0) li.scrollIntoView({ block: 'start' });
+}
+
+const reportRequests = new Set();
+function taskReports(t) {
+  const busy = t.report_busy || reportRequests.has(t.id);
+  const create = el('button', {
+    type: 'button', className: 'artifact-create', disabled: busy,
+    textContent: busy ? 'Запрос в чате…' : t.report_url ? 'Обновить артефакт' : 'Создать артефакт',
+    title: 'Отправить запрос в открытый чат задачи. Агент учтёт обсуждение, решения и проверки.',
+    onclick: async () => {
+      if (reportRequests.has(t.id)) return;
+      reportRequests.add(t.id);
+      create.disabled = true;
+      create.textContent = 'Отправляю в чат…';
+      try {
+        await api('/api/tasks/' + t.id + '/report', {terminal:agentTerminal, session_id:t.session_id});
+        toast('Запрос отправлен в чат задачи #' + t.id + '. Ссылка появится здесь после сохранения.');
+      } catch (err) {
+        toast(err.message, 'bad');
+      } finally {
+        reportRequests.delete(t.id);
+        create.disabled = false;
+        create.textContent = t.report_url ? 'Обновить артефакт' : 'Создать артефакт';
+        await refresh();
+      }
+    }
+  });
+  const report = t.report_url ? el('a', { className:'chip artifact-chip', href:t.report_url,
+    target:'_blank', rel:'noopener', textContent:'Открыть артефакт ↗' }) : null;
+  return el('div', {className:'chips'}, report, create, artifactLinks(t.artifacts || []));
 }
 
 function artifactLinks(items) {
@@ -1549,24 +1503,18 @@ function taskView(t, i) {
   );
   const details = t.details ? el('div', { className: 'details' }, linkify(t.details)) : null;
   const more = details ? el('button', { type: 'button', className: 'link more', hidden: true, onclick: () => toggleDetails(t.id, details, more) }) : null;
-  const artifacts = el('div', { className: 'chips' }, artifactLinks(t.artifacts || []));
+  const artifacts = taskReports(t);
   const images = el('div', { className: 'chat-images' }, chatImageList(t.images || []));
   const related = taskLinkGroups(t.links);
-  const alive = !!(t.agent && t.agent.alive);
-  const inOrca = agentTerminal === 'orca';
   // Все кнопки задачи всегда на виду: второстепенные слева, «Сделал» и «Агент» справа
   const slot = () => el('span', { className: 'slot', 'aria-hidden': 'true' });
   const secs = el('span', { className: 'secs' },
-    closed ? slot() : iconBtn('trash', 'Убрать', () => closeTask(t, 'dropped')),
-    iconBtn('edit', 'Изменить', () => startEdit(t.id)),
-    inOrca ? iconBtn('link', 'Привязать уже открытого агента Orca', () => openLinker(t)) : slot(),
-    iconBtn('refresh', 'Собрать ссылки: карточка и PR из задачи, сессии агента и GitHub', () => collectLinks(t.id)),
-    inOrca && alive ? iconBtn('compact', 'Сжать контекст агента (/compact)', () => compactAgent(t)) : slot());
+    closed ? slot() : iconBtn('trash', 'Убрать', () => closeTask(t, 'dropped')));
   const acts = el('div', { className: 'acts' }, secs,
     el('button', { type: 'button', className: 'doneb', title: closed ? 'Вернуть в работу' : 'Задача сделана', onclick: () => (closed ? setStatus(t.id, 'open') : closeTask(t, 'done')) },
       icon(closed ? 'undo' : 'check'), closed ? 'Вернуть' : 'Сделал'));
   const li = el('li', { className: 'task' + (closed ? ' closed ' + t.status : ''), 'data-id': t.id },
-    el('div', { className: 'main' }, head, acts, t.worktree ? el('div', { className: 'tree mono', textContent: treeName(t.worktree), title: `Рабочая копия: ${t.worktree}` }) : null, artifacts, images, details, more, related, linking && linking.id === t.id ? linkerView(t) : null),
+    el('div', { className: 'main' }, head, acts, t.worktree ? el('div', { className: 'tree mono', textContent: treeName(t.worktree), title: `Рабочая копия: ${t.worktree}` }) : null, images, details, more, related, artifacts, linking && linking.id === t.id ? linkerView(t) : null),
     el('div', { className: 'agent-actions' }, agentButton(t), taskAutoButton(t), taskHubButton(t)));
   li.style.setProperty('--i', Math.min(i, 10));
   return li;
@@ -1638,7 +1586,7 @@ function taskAutoButton(task) {
   const enabled = task.auto === true;
   const title = task.session_id || task.agent?.alive
     ? 'Auto применится при следующем запуске или восстановлении Codex. Открытая вкладка продолжит работу без изменений.'
-    : 'Добавлять инструкции TaskBot к задаче при запуске Codex.';
+    : 'Подключать скиллы Auto для этой задачи при запуске Codex.';
   return el('button', {
     type: 'button', className: 'task-switch task-auto', role: 'switch', title,
     'aria-label': `Автоматизация задачи №${task.id}`, 'aria-checked': String(enabled),
@@ -1784,18 +1732,14 @@ async function refreshAgents() {
   if (epoch !== hereEpoch || taskFormsOpen()) return;
   const { agents, hubs } = data;
   if (JSON.stringify(hubs) !== JSON.stringify(state.hubs)) { state.hubs = hubs; renderHub(); }
-  let aliveChanged = false;
   for (const t of state.tasks) {
     const a = agents[t.id] ?? null;
     if (JSON.stringify(a) === JSON.stringify(t.agent)) continue;
-    // Агент открылся или закрылся — меняются и кнопки карточки («Сжать контекст»): перерисуем список целиком
-    if (!!(a && a.alive) !== !!(t.agent && t.agent.alive)) aliveChanged = true;
     t.agent = a;
-    if (!aliveChanged) updateAgentButton(t);
+    updateAgentButton(t);
   }
   // Слепок — как у ответа /api/state: опрос задач не перерисует то, что уже показали
   stateSig = JSON.stringify(state);
-  if (aliveChanged) renderTasks();
 }
 
 async function openLinker(t) {
@@ -1818,25 +1762,6 @@ async function linkAgent(id, handle) {
   } catch (e) { toast(e.message, 'bad'); }
   if (epoch !== terminalEpoch) return;
   linking = null; refresh();
-}
-
-async function collectLinks(taskId) {
-  const btn = $('collect-btn');
-  if (!taskId) { btn.classList.add('spinning'); btn.disabled = true; }
-  toast('Собираю ссылки…', 'quiet');
-  try {
-    const r = await api('/api/collect', taskId ? { task_id: taskId } : {});
-    const n = Object.values(r.report).reduce((a, x) => a + x.prs, 0);
-    toast(`Готово: PR — ${n}`);
-  } catch (e) { toast(e.message, 'bad'); }
-  btn.classList.remove('spinning'); btn.disabled = false;
-  refresh();
-}
-
-async function compactAgent(t) {
-  if (!await confirmDialog({ title: `Сжать контекст агента задачи #${t.id}?`, ok: 'Сжать' })) return;
-  try { await api(`/api/tasks/${t.id}/compact`, {}); toast('Отправил /compact агенту'); }
-  catch (e) { toast(e.message, 'bad'); }
 }
 
 // Выпадающий список в стиле полей; сам <select> нужен вызывающему за .value
@@ -1912,7 +1837,8 @@ function editView(t) {
   const d = draft && draft.id === t.id ? draft
     : (draft = { id: t.id, title: t.title, details: t.details, due: t.due, project: t.project, worktree: t.worktree || '', card: t.card || '', session: t.session_id || '' });
   const title = el('input', { value: d.title, oninput: () => { d.title = title.value; } });
-  const details = el('textarea', { value: d.details, oninput: () => { d.details = details.value; } });
+  const details = el('textarea', { className: 'edit-details', value: d.details,
+    oninput: () => { d.details = details.value; fitEditor(details); } });
   const due = el('input', { value: d.due, oninput: () => { d.due = due.value; } });
   const proj = projectSelect(d.project);
   const tree = el('select', {});
@@ -2167,7 +2093,7 @@ function openLinksEditor() {
 
 async function botAction(action) {
   if (action === 'off') {
-    if (!await confirmDialog({ title: 'Выключить бота?', text: 'Бот перестанет обрабатывать сообщения Telegram. Включить его снова можно в этой панели.', ok: 'Выключить', danger: true })) return;
+    if (!await confirmDialog({ title: 'Выключить Telegram-бота?', text: 'Обработка сообщений и проверка пингов приостановятся. Панель TaskBot останется доступна.', ok: 'Выключить', danger: true })) return;
   }
   $('bot-toggle').disabled = $('bot-restart').disabled = true;
   $('bot-label').textContent = 'Секунду…';
@@ -2210,6 +2136,11 @@ function syncTerminalStyles() {
       : selected ? 'Для новых вкладок Codex из TaskBot · Menlo ' + terminalStyle.size + ' pt.'
       : 'Загружаю оформление…';
     const toggle = box.querySelector('.terminal-environment-button');
+    if (terminalEnvironment?.isolated) {
+      box.querySelector('.terminal-help').textContent = terminalEnvironment.sizeBackup
+        ? 'Размер окна сохраняется для всего iTerm2. При откате восстановятся прежние настройки размера и профиль новых вкладок.'
+        : 'Отдельный профиль для новых сессий Codex. Обычные окна и настройки iTerm2 останутся прежними. Откат действует на новые вкладки.';
+    }
     toggle.disabled = savingStyle || !terminalEnvironment;
     toggle.textContent = terminalEnvironment?.enabled ? 'Вернуть свои настройки' : 'Включить профиль TaskBot';
     box.querySelector('.terminal-environment-status').textContent = environmentMessage;
@@ -2225,13 +2156,17 @@ async function updateTerminalStyle(theme) {
   try {
     if (body) {
       const result = await api('/api/iterm/theme', body);
-      if (ticket === styleVersion) terminalStyle = result;
+      if (ticket === styleVersion) {
+        terminalStyle = result;
+        terminalEnvironment = await api('/api/iterm/environment');
+        environmentMessage = terminalEnvironment.profile || '';
+      }
     } else {
       const result = await api('/api/iterm/environment');
       if (ticket === styleVersion) {
         terminalEnvironment = result;
         terminalStyle = result.theme;
-        environmentMessage = result.message || '';
+        environmentMessage = result.message || result.profile || '';
       }
     }
   } catch (err) {
@@ -2363,7 +2298,6 @@ document.querySelectorAll('#filters button').forEach((b) => b.onclick = () => {
 $('search').oninput = () => { if (loaded) renderTasks(); };
 let fitQueued = false; // сменилась ширина панели — строк стало больше или меньше
 addEventListener('resize', () => { if (!fitQueued) { fitQueued = true; requestAnimationFrame(() => { fitQueued = false; fitDetails(); }); } });
-$('collect-btn').onclick = () => collectLinks(null);
 $('open-window-btn').onclick = () => window.open(location.href, '_blank', 'popup,noopener,width=960,height=780');
 $('hub-desk-btn').onclick = async (event) => {
   const button = event.currentTarget;
@@ -2432,6 +2366,12 @@ $('chat-form').onsubmit = (event) => {
   chatOperation = { scope: chatScope };
   void sendChat(chatScope);
 };
+$('chat-example').onclick = (event) => {
+  const example = $('chat-example-text');
+  example.hidden = !example.hidden;
+  event.currentTarget.setAttribute('aria-expanded', String(!example.hidden));
+  event.currentTarget.textContent = example.hidden ? 'Пример, как ставить задачи' : 'Скрыть пример';
+};
 $('chat-history').ontoggle = () => {
   if (!chatScope) return;
   const open = $('chat-history').open;
@@ -2473,37 +2413,6 @@ document.addEventListener('drop', event => {
   void attachChatImages(files, true);
 });
 $('chat-image-dialog').onclose = () => $('chat-full-image').removeAttribute('src');
-$('chat-mic').onclick = startChatVoice;
-$('chat-cancel').onclick = () => cancelChatVoice();
-$('chat-stop').onclick = () => {
-  const operation = chatOperation;
-  const voice = operation?.voice;
-  if (voice?.phase === 'limit') return void submitChatVoice(operation);
-  if (voice?.phase !== 'recording' || voice.recorder.state !== 'recording') return;
-  voice.phase = 'stopping';
-  voice.recorder.stop();
-  renderChat();
-};
-$('add-btn').onclick = () => {
-  $('add-proj').textContent = `в проект ${project || state.current_project || '—'}`;
-  $('add-form').hidden = false; $('add-title').focus();
-};
-const closeAdd = () => { $('add-form').hidden = true; refresh().then(() => $('add-btn').focus()); };
-$('add-cancel').onclick = closeAdd;
-$('add-form').onkeydown = (e) => { if (e.key === 'Escape') closeAdd(); };
-$('add-form').onsubmit = async (e) => {
-  e.preventDefault();
-  if (adding) return;
-  if (!$('add-title').value.trim()) return $('add-title').focus();
-  adding = true;
-  try {
-    await api('/api/tasks', { title: $('add-title').value, details: $('add-details').value, due: $('add-due').value, project: project || state.current_project });
-  } catch (err) { return toast(err.message, 'bad'); }
-  finally { adding = false; }
-  ['add-title', 'add-details', 'add-due'].forEach((id) => $(id).value = '');
-  $('add-form').hidden = true; tab = 'open'; toast('Добавлено');
-  refresh().then(() => $('add-btn').focus());
-};
 document.addEventListener('keydown', (e) => {
   const tag = document.activeElement.tagName;
   if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {

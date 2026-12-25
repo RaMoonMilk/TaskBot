@@ -46,7 +46,7 @@ def test_explicit_setup_is_scoped_and_reuses_live_tab(tmp_path, monkeypatch):
                 assert not script.exists()
             finally:
                 script.unlink(missing_ok=True)
-            (root / ".env").write_text("TELEGRAM_BOT_TOKEN=opaque_secret\nOWNER_USER_ID=123\n")
+            (root / ".env").write_text("TELEGRAM_BOT_TOKEN=123456:opaque_secret_synthetic_no_token\nOWNER_USER_ID=123\n")
             assert await (await client.get("/api/setup")).json() == {"telegram": True}
             assert (await start())["action"] == "opened"
             script = Path(terminal.await_args.args[1].split()[-1])

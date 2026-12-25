@@ -9,15 +9,19 @@ from aiohttp import web
 
 from . import iterm_graphite as themes, setup_iterm as tabs
 
-BACKUP = Path.home() / "Library/Application Support/TaskBot/iterm-appearance.json"
+from .instance import SUPPORT, INSTANCE, SUFFIX
+
+BACKUP = SUPPORT / "iterm-appearance.json"
 ENABLED = "iterm.environment"
 LAST = "iterm.environment.last"
 
 
 def status(db, path, message=""):
     selected = themes.active_theme(db)
-    active = db.get_setting(ENABLED) == "on" or path.exists()
-    return {"enabled": active, "theme": selected, "message": message}
+    active = db.get_setting(ENABLED) == "on" or path.exists() or selected["theme"] != "default"
+    profile = themes.profile_name(**selected) if selected["theme"] not in ("default", "auto") else ""
+    return {"isolated": bool(INSTANCE), "sizeBackup": path.exists(), "profile": profile, "enabled": active,
+            "theme": selected, "message": message}
 
 
 def remove_panel(support, default_guid):
@@ -25,7 +29,7 @@ def remove_panel(support, default_guid):
     receipt = support / f"panel-{port}.json"
     if not receipt.is_file() or receipt.is_symlink():
         return
-    path = themes.PROFILE.with_name(f"taskbot-panel-{port}.json")
+    path = themes.PROFILE.with_name(f"taskbot-panel-{port}{SUFFIX}.json")
     if path.is_file() and not path.is_symlink():
         stat = path.stat()
         if json.loads(receipt.read_text()) == [
@@ -37,20 +41,23 @@ def remove_panel(support, default_guid):
     receipt.unlink(missing_ok=True)
 
 
-def change(db, enabled, path, *, installer=False):
+def change(db, enabled, path, *, installer=False, keep_size=False):
     current = themes.active_theme(db)
     if enabled:
-        if installer and db.get_setting(ENABLED) == "on":
+        if installer and db.get_setting(ENABLED) == "on" and not INSTANCE:
             return status(db, path, "Настройки iTerm2 уже применены.")
         selected = current
         if selected["theme"] == "default":
             selected = json.loads(db.get_setting(LAST) or '{"theme":"graphite","size":15}')
         prefs = tabs.read_preferences()
-        if prefs.get("LoadPrefsFromCustomFolder"):
+        if not INSTANCE and prefs.get("LoadPrefsFromCustomFolder"):
             raise tabs.SetupError(tabs.MANUAL_TABS)
         themes.configure_theme(db, **selected)
         try:
-            tabs.tab_preferences(path, False)
+            if not INSTANCE:
+                tabs.tab_preferences(path, False)
+            elif keep_size:
+                tabs.tab_preferences(path, False, size_only=True)
         except Exception:
             themes.configure_theme(db, **current)
             raise
@@ -60,12 +67,17 @@ def change(db, enabled, path, *, installer=False):
         default_guid = tabs.read_preferences().get("Default Bookmark Guid")
         if current["theme"] != "default":
             db.set_setting(LAST, json.dumps(current))
-        tabs.tab_preferences(path, True)
+        if not INSTANCE or path.exists():
+            tabs.tab_preferences(path, True, size_only=bool(INSTANCE))
         themes.configure_theme(db, "default", None)
         themes.cleanup_profiles(db, keep_guid=default_guid)
         remove_panel(path.parent, default_guid)
         db.set_setting(ENABLED, "off")
         message = "Новые вкладки используют твой исходный профиль iTerm2."
+    if INSTANCE:
+        if enabled and keep_size:
+            message += " Сохранение размера окна включено для всего iTerm2. Если нужно, перезапусти iTerm2 после завершения работы."
+        return status(db, path, message)
     return status(db, path, message + " Если окно не обновилось, перезапусти iTerm2 после завершения работы.")
 
 

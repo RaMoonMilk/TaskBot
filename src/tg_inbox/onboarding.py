@@ -8,6 +8,8 @@ from pathlib import Path
 
 from aiohttp import web
 
+from .instance import INSTANCE
+
 STATIC = Path(__file__).parent / "static"
 SETTING = "onboarding"
 DEFAULT = {"alias": "", "status": "new", "step": 0, "autonomy": "project", "auto_default": True}
@@ -23,6 +25,7 @@ def state(panel, progress):
     )
     return {
         **progress,
+        "instance": INSTANCE,
         "tools": {
             "codex": bool(shutil.which(panel.cfg.codex_bin)),
             "iterm": iterm,

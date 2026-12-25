@@ -1,20 +1,16 @@
 """Local bookmarks shared by the web panel and TaskBot AI."""
 import asyncio
 import json
-import os
 import re
 import unicodedata
-from pathlib import Path
 from urllib.parse import urlsplit
 
 from aiogram.exceptions import TelegramAPIError
-from dotenv import dotenv_values
+from .config import ENV_PATH, USERNAME_PATTERN, read_local_env, telegram_credentials, telegram_username
 
 KEY = "quick_links.custom"
 LEGACY_KEY = "quick_links"
-ENV_PATH = Path(__file__).resolve().parents[2] / ".env"
 LIMIT = 100
-USERNAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{4,31}")
 LEGACY_DEFAULTS = {
     ("BotFather", "tg://resolve?domain=BotFather"),
     ("Мои PR", "https://github.com/pulls?q=is%3Apr+is%3Aopen+author%3A%40me"),
@@ -116,18 +112,15 @@ def save_editor(db, previous, items):
 
 
 def telegram_link(db):
-    env = dotenv_values(ENV_PATH, interpolate=False)
-    token = env.get("TELEGRAM_BOT_TOKEN", os.getenv("TELEGRAM_BOT_TOKEN", "")) or ""
-    owner = env.get("OWNER_USER_ID", os.getenv("OWNER_USER_ID", "")) or ""
-    bot_id, separator, secret = token.strip().partition(":")
-    if not (separator and bot_id.isascii() and bot_id.isdigit() and secret and owner.isascii()
-            and owner.isdigit() and int(owner) > 0):
+    env = read_local_env(ENV_PATH)
+    token, _ = telegram_credentials(env)
+    if not token:
         return None
-    username = env.get("BOT_USERNAME", os.getenv("BOT_USERNAME", "")) or ""
-    username = username.strip().removeprefix("@")
-    if not USERNAME.fullmatch(username):
+    bot_id = token.partition(":")[0]
+    username = telegram_username(env)
+    if not username:
         username = db.get_setting("telegram.username." + bot_id) or ""
-    if USERNAME.fullmatch(username):
+    if USERNAME_PATTERN.fullmatch(username):
         return {"label": "Бот в Telegram", "url": f"https://t.me/{username}"}
     return None
 
@@ -138,7 +131,7 @@ async def remember_telegram(db, bot, token):
     except (TelegramAPIError, TimeoutError):
         return
     bot_id = token.partition(":")[0]
-    if bot_id == str(me.id) and USERNAME.fullmatch(me.username or ""):
+    if bot_id == str(me.id) and USERNAME_PATTERN.fullmatch(me.username or ""):
         db.set_setting("telegram.username." + bot_id, me.username)
 
 

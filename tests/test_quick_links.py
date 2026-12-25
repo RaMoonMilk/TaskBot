@@ -57,17 +57,21 @@ def test_legacy_filters_templates_but_keeps_custom_links(db):
     assert quick_links.list_links(db) == [*preset, custom]
 
 
-def test_telegram_link_tracks_live_configuration_and_old_username_cache(db):
+def test_telegram_link_tracks_live_configuration_and_old_username_cache(db, monkeypatch):
     env = quick_links.ENV_PATH
+    token = "123456:" + "s" * 32
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", token)
+    monkeypatch.setenv("OWNER_USER_ID", "999")
+    monkeypatch.setenv("BOT_USERNAME", "inherited_bot")
     assert quick_links.telegram_link(db) is None
-    env.write_text("TELEGRAM_BOT_TOKEN=123456:unused-secret\nOWNER_USER_ID=123\nBOT_USERNAME=Example_bot\n")
+    env.write_text(f"TELEGRAM_BOT_TOKEN={token}\nOWNER_USER_ID=123\nBOT_USERNAME=Example_bot\n")
     assert quick_links.telegram_link(db) == {"label": "Бот в Telegram", "url": "https://t.me/Example_bot"}
-    env.write_text("TELEGRAM_BOT_TOKEN=123456:unused-secret\nOWNER_USER_ID=123\n")
+    env.write_text(f"TELEGRAM_BOT_TOKEN={token}\nOWNER_USER_ID=123\n")
     assert quick_links.telegram_link(db) is None
     bot = SimpleNamespace(me=AsyncMock(return_value=SimpleNamespace(id=123456, username="other_bot")))
-    asyncio.run(quick_links.remember_telegram(db, bot, "123456:unused-secret"))
+    asyncio.run(quick_links.remember_telegram(db, bot, token))
     assert quick_links.telegram_link(db)["url"] == "https://t.me/other_bot"
-    env.write_text("TELEGRAM_BOT_TOKEN=234567:unused-secret\nOWNER_USER_ID=123\n")
+    env.write_text(f"TELEGRAM_BOT_TOKEN=2{token[1:]}\nOWNER_USER_ID=123\n")
     assert quick_links.telegram_link(db) is None
 
 

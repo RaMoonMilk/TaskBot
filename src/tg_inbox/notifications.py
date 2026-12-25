@@ -59,7 +59,7 @@ async def banner(message, group):
     if not binary:
         raise RuntimeError("Для баннеров macOS нужен terminal-notifier.")
     args = ["-activate", "com.googlecode.iterm2"]
-    launcher = Path.home() / ".local/bin/taskbot-terminal"
+    launcher = Path(__file__).resolve().parents[2] / "bin/taskbot-terminal"
     if launcher.is_file():
         args = ["-execute", shlex.quote(str(launcher)) + " --iterm"]
     proc = await asyncio.create_subprocess_exec(

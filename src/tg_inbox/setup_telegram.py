@@ -5,9 +5,9 @@ import getpass
 import io
 import json
 import os
-import re
 import secrets
 import ssl
+import stat
 import subprocess
 import sys
 import tempfile
@@ -20,9 +20,8 @@ from urllib.request import HTTPSHandler, HTTPRedirectHandler, ProxyHandler, Requ
 import certifi
 from dotenv import dotenv_values, set_key
 
-ENV_PATH = Path(__file__).resolve().parents[2] / ".env"
-TOKEN_PATTERN = re.compile(r"[0-9]{5,}:[A-Za-z0-9_-]{24,}")
-USERNAME_PATTERN = re.compile(r"[A-Za-z][A-Za-z0-9_]{4,31}")
+from .config import ENV_PATH, TELEGRAM_KEYS, TOKEN_PATTERN, USERNAME_PATTERN, read_env_bytes, telegram_credentials
+
 TOKEN_DIALOG = '''
 try
     set answer to display dialog "Создай отдельного бота в @BotFather командой /newbot. Вставь токен сюда." with title "TaskBot · Telegram" default answer "" with hidden answer buttons {"Отмена", "Подключить"} default button "Подключить" cancel button "Отмена"
@@ -98,15 +97,20 @@ def open_chat(url):
 
 
 def owner_from_update(update, expected):
-    message = update.get("message", {})
-    sender = message.get("from", {})
-    chat = message.get("chat", {})
+    message = update.get("message") if isinstance(update, dict) else None
+    if not isinstance(message, dict) or "forward_origin" in message or "via_bot" in message:
+        return None
+    sender = message.get("from")
+    chat = message.get("chat")
+    if not isinstance(sender, dict) or not isinstance(chat, dict):
+        return None
     user_id = sender.get("id")
+    chat_id = chat.get("id")
     if (
         message.get("text") == expected
         and chat.get("type") == "private"
         and type(user_id) is int and user_id > 0
-        and user_id == chat.get("id")
+        and type(chat_id) is int and chat_id == user_id
         and sender.get("is_bot") is False
     ):
         return user_id
@@ -121,12 +125,15 @@ def pair_owner(token, username, *, wait_seconds=180):
     params = {"allowed_updates": ["message"]}
     while (remaining := int(deadline - time.monotonic())) > 0:
         updates = api(token, "getUpdates", timeout=min(8, remaining), **params)
-        if not isinstance(updates, list):
+        if not isinstance(updates, list) or any(
+            not isinstance(update, dict) or type(update.get("update_id")) is not int for update in updates
+        ):
             raise SetupError("Telegram не вернул список сообщений. Повтори подключение.")
-        for update in updates:
-            owner_id = owner_from_update(update, f"/start {nonce}")
-            if owner_id:
-                return owner_id
+        owners = {owner_from_update(update, f"/start {nonce}") for update in updates} - {None}
+        if len(owners) > 1:
+            raise SetupError("Подтверждение пришло от нескольких аккаунтов. Повтори подключение по новой ссылке.")
+        if owners:
+            return owners.pop()
         if updates:
             params["offset"] = max(update["update_id"] for update in updates) + 1
     raise SetupError("Подтверждение не пришло. Повтори подключение и нажми Start по новой ссылке.")
@@ -135,7 +142,7 @@ def pair_owner(token, username, *, wait_seconds=180):
 def env_content(path):
     if path.is_symlink():
         raise SetupError("Файл .env является ссылкой. Настрой Telegram в исходном файле вручную.")
-    return path.read_bytes() if path.exists() else b""
+    return read_env_bytes(path)
 
 
 def save_config(path, original, token, owner_id, username):
@@ -158,21 +165,22 @@ def save_config(path, original, token, owner_id, username):
 
 def setup(path):
     lock = path.with_name(".env.telegram.lock")
-    fd = os.open(lock, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+    fd = os.open(lock, os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
     with os.fdopen(fd, "w") as lock_file:
+        if not stat.S_ISREG(os.fstat(lock_file.fileno()).st_mode):
+            raise SetupError("Проверь файл блокировки подключения Telegram в папке TaskBot.")
         try:
             fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise SetupError("Подключение Telegram уже запущено в другом окне.") from None
         original = env_content(path)
         values = dotenv_values(stream=io.StringIO(original.decode()), interpolate=False)
-        token = os.environ.get("TELEGRAM_BOT_TOKEN", values.get("TELEGRAM_BOT_TOKEN") or "").strip()
-        owner = os.environ.get("OWNER_USER_ID", values.get("OWNER_USER_ID") or "").strip()
-        if TOKEN_PATTERN.fullmatch(token) and re.fullmatch("[0-9]+", owner) and int(owner) > 0:
+        token, _ = telegram_credentials(values)
+        if token:
             print("Telegram уже настроен.")
             return
-        if token or owner:
-            raise SetupError("В .env или окружении уже есть параметры Telegram. Проверь их перед повторным подключением.")
+        if any((values.get(key) or "").strip() for key in TELEGRAM_KEYS):
+            raise SetupError("В .env уже есть параметры Telegram. Проверь их перед повторным подключением.")
         open_chat("https://t.me/BotFather")
         print("В @BotFather отправь /newbot и скопируй токен нового бота.", flush=True)
         token = read_token()
@@ -184,6 +192,8 @@ def setup(path):
         username = bot.get("username") if isinstance(bot, dict) and bot.get("is_bot") is True else None
         if not isinstance(username, str) or not USERNAME_PATTERN.fullmatch(username):
             raise SetupError("У бота нет доступного имени. Заверши создание бота в @BotFather и повтори подключение.")
+        if type(bot.get("id")) is not int or str(bot["id"]) != token.partition(":")[0]:
+            raise SetupError("Telegram вернул данные другого бота. Проверь токен и повтори подключение.")
         webhook = api(token, "getWebhookInfo")
         if not isinstance(webhook, dict) or webhook.get("url") != "":
             raise SetupError("У этого бота настроен webhook. Создай отдельного бота для TaskBot.")

@@ -7,9 +7,10 @@ import shutil
 import tempfile
 
 from aiohttp import web
-from dotenv import dotenv_values
+from .config import read_local_env, telegram_credentials
+from .instance import INSTANCE
 
-from . import iterm, iterm_graphite
+from . import auto_models, auto_profile, iterm, iterm_graphite
 
 ROOT = Path(__file__).resolve().parents[2]
 SKILLS = Path(__file__).with_name("setup_skills")
@@ -42,13 +43,13 @@ end run
 
 
 def paired():
-    settings = dotenv_values(ROOT / ".env", interpolate=False)
-    owner = settings.get("OWNER_USER_ID") or ""
-    return bool((settings.get("TELEGRAM_BOT_TOKEN") or "").strip() and owner.isdigit() and int(owner) > 0)
+    return bool(telegram_credentials(read_local_env(ROOT / ".env"))[0])
 
 
 def prompt(topic):
     skill = (SKILLS / f"setup-{topic}" / "SKILL.md").read_text()
+    if INSTANCE:
+        skill += "\nЭто отдельная установка. Работай только с ней. Не импортируй данные или токены из других установок. Общие настройки окон iTerm2 не меняй."
     prefix = "cd -- " + shlex.quote(str(ROOT)) + " && "
     commands = {"Состояние": "bin/taskbot status"}
     standalone = (ROOT / "install").is_file()
@@ -90,15 +91,24 @@ async def terminal(action, target):
     return output.decode().strip()
 
 
-async def launch(panel, topic, mode, active):
-    previous = active.get(topic)
+async def launch(panel, topic, mode, active, project=None):
+    cwd = panel.cfg.data_dir / "setup-sessions" / topic
+    key = topic
+    if topic == "automation":
+        root, identity = await auto_profile.project_scope(panel, project)
+        cwd = auto_profile.prepare(panel, project, root, identity)
+        key = (topic, identity, auto_profile.history(panel, identity)["version"])
+        for old in list(active):
+            if isinstance(old, tuple) and old[:2] == key[:2] and old != key:
+                active.pop(old)
+    previous = active.get(key)
     if previous:
         old_mode, tab, script = previous
         if script.exists():
             focus = iterm.control if old_mode == "iterm" else terminal
             if await focus("focus", tab):
                 return {"action": "focused", "terminal": old_mode}
-        active.pop(topic, None)
+        active.pop(key, None)
     binary = shutil.which(panel.cfg.codex_bin, path=os.pathsep.join([
         os.environ.get("PATH", ""), str(Path.home() / ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin"]))
     if not binary:
@@ -106,10 +116,9 @@ async def launch(panel, topic, mode, active):
     if mode == "iterm" and not any((base / name).is_dir() for base in
             (Path("/Applications"), Path.home() / "Applications") for name in ("iTerm.app", "iTerm2.app")):
         mode = "terminal"
-    cwd = panel.cfg.data_dir / "setup-sessions" / topic
     cwd.mkdir(parents=True, exist_ok=True, mode=0o700)
-    model, effort = getattr(panel.cfg, "session_default", ("gpt-6.2-sol", "medium"))
-    args = [binary, "--model", model, "-c", f'model_reasoning_effort="{effort}"', prompt(topic)]
+    model, effort = auto_models.session(panel, project)
+    args = [binary, "--model", model, "-c", f'model_reasoning_effort="{effort}"', prompt(topic) + "\n" + auto_models.guidance(panel, project)]
     with tempfile.NamedTemporaryFile("w", prefix="taskbot-setup-", dir="/tmp", delete=False) as f:
         script = Path(f.name)
         f.write('set -e\ntrap \'/bin/rm -f -- "$0"\' EXIT\n')
@@ -130,7 +139,7 @@ async def launch(panel, topic, mode, active):
     except BaseException:
         script.unlink(missing_ok=True)
         raise
-    active[topic] = mode, tab, script
+    active[key] = mode, tab, script
     return {"action": "opened", "terminal": mode}
 
 
@@ -152,12 +161,13 @@ def install(app, panel):
             data = await request.json()
         except ValueError:
             data = None
-        if (not isinstance(data, dict) or set(data) != {"terminal"}
+        fields = {"terminal", "project"} if topic == "automation" else {"terminal"}
+        if (not isinstance(data, dict) or set(data) != fields
                 or data["terminal"] not in ("terminal", "iterm")):
             return web.json_response({"error": "Выбери терминал."}, status=400)
         try:
             async with locks[topic]:
-                return web.json_response(await launch(panel, topic, data["terminal"], active))
+                return web.json_response(await launch(panel, topic, data["terminal"], active, data.get("project")))
         except (OSError, RuntimeError, TimeoutError, ValueError) as exc:
             reason = str(exc) if type(exc) is ValueError else "Проверь доступ к терминалу в настройках автоматизации macOS."
             return web.json_response({"error": reason}, status=502)

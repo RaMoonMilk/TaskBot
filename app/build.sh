@@ -12,17 +12,17 @@ fi
 mkdir -p "$APP/Contents/MacOS"
 swiftc -O -parse-as-library "$PROJECT/app/TaskBot.swift" -o "$APP/Contents/MacOS/TaskBot"
 "$PYTHON" - "$PROJECT" "$APP/Contents/Info.plist" <<'PY'
-import os
 import plistlib
 import sys
 from pathlib import Path
 
-from dotenv import load_dotenv
+from tg_inbox.config import read_local_env, telegram_credentials, telegram_username
+from tg_inbox.instance import BOT, INSTANCE, LOG_DIR, SUFFIX, SUPPORT
 
 project = Path(sys.argv[1])
-load_dotenv(project / ".env")
+settings = read_local_env(project / ".env")
 info = {
-    "CFBundleIdentifier": "local.taskbot.menu",
+    "CFBundleIdentifier": "local.taskbot.menu" + SUFFIX,
     "CFBundleName": "TaskBot",
     "CFBundleExecutable": "TaskBot",
     "CFBundlePackageType": "APPL",
@@ -30,12 +30,17 @@ info = {
     "LSMinimumSystemVersion": "14.0",
     "LSUIElement": True,
     "TaskBotProjectPath": str(project),
+    "TaskBotLaunchdLabel": BOT,
+    "TaskBotLogPath": str(LOG_DIR / "tg-inbox.log"),
 }
-if data_dir := os.environ.get("DATA_DIR"):
+if INSTANCE:
+    info["TaskBotDataPath"] = str(SUPPORT)
+elif data_dir := settings.get("DATA_DIR"):
     info["TaskBotDataPath"] = str((project / Path(data_dir).expanduser()).resolve())
-if username := os.environ.get("BOT_USERNAME", "").strip().lstrip("@"):
+token, _ = telegram_credentials(settings)
+if token and (username := telegram_username(settings)):
     info["TaskBotUsername"] = username
-if card_url := os.environ.get("TASKBOT_CARD_URL"):
+if card_url := settings.get("TASKBOT_CARD_URL"):
     info["TaskBotCardURL"] = card_url
 with Path(sys.argv[2]).open("wb") as output:
     plistlib.dump(info, output)

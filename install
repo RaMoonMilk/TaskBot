@@ -1,11 +1,35 @@
 #!/bin/zsh
-set -eu
+set -euo pipefail
 umask 077
 cd "${0:A:h}"
 export PATH="$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin"
 if [[ $(uname -s) != Darwin ]]; then
   print -u2 'Эта версия TaskBot работает на macOS.'
   exit 1
+fi
+if [[ ${1:-} == --new-copy ]]; then
+  shift
+  mkdir -p "$HOME/Applications"
+  target=$(mktemp -d "$HOME/Applications/TaskBot-XXXXXXXX")
+  print "Новая установка — $target"
+  # Only application sources, never a previous environment, credentials or user state.
+  files=(install Install.command Start.html INSTALL.md README.md .env.example .python-version
+         pyproject.toml uv.lock hub-template.md bin/taskbot bin/taskbot-terminal
+         app/build.sh app/TaskBot.swift src/tg_inbox/*.py src/tg_inbox/static/*.(js|html|css|png)
+         src/tg_inbox/auto_skills/*.md src/tg_inbox/auto_skills/artifact/{SKILL.md,example.html} src/tg_inbox/setup_skills/*/SKILL.md skills/*/SKILL.md)
+  for file in "${files[@]}"; do
+    [[ -f "$file" && ! -L "$file" ]] || { print -u2 "Проверь файл $file"; exit 1; }
+  done
+  COPYFILE_DISABLE=1 /usr/bin/tar -cf - "${files[@]}" | /usr/bin/tar -xf - -C "$target"
+  exec /bin/zsh "$target/install" --fresh "$@"
+fi
+
+if [[ ${1:-} == --fresh ]]; then
+  shift
+  if [[ -e .env || -L .env || -e .taskbot-instance || -L .taskbot-instance || -e .venv || -L .venv ]]; then
+    print -u2 'Эта папка уже использовалась. Запусти ./install --new-copy --iterm для отдельной установки.'
+    exit 1
+  fi
 fi
 if [[ -L .env || -L .venv ]]; then
   print -u2 'Обнаружена ссылка на другую конфигурацию или среду. Проверь папку установки.'
@@ -14,19 +38,45 @@ fi
 if [[ $# == 1 && ${1:-} == --restore-iterm && -x .venv/bin/python ]]; then
   exec .venv/bin/python -m tg_inbox.setup_iterm --restore
 fi
+iterm_probe() {
+  local py=python3
+  [[ ! -x .venv/bin/python ]] || py=.venv/bin/python
+  if ! command -v "$py" >/dev/null || { [[ $(command -v "$py") == /usr/bin/python3 ]] && ! xcode-select -p >/dev/null 2>&1; }; then
+    print -u2 'Проверка iTerm2 требует Python 3. Повтори её после установки зависимостей.'
+    return 1
+  fi
+  if ! "$py" -B -c 'import plistlib' 2>/dev/null && xcode-select -p >/dev/null 2>&1; then
+    py=/usr/bin/python3
+  fi
+  "$py" -B src/tg_inbox/setup_iterm.py "$1"
+}
+if [[ $# == 1 && ${1:-} == --update-iterm ]]; then
+  iterm_probe --update-iterm
+  exit 0
+fi
 if [[ ${1:-} == --check ]]; then
   for tool in uv codex brew; do
     command -v "$tool" || print "$tool отсутствует в PATH"
   done
-  [[ -d /Applications/iTerm.app ]] && print 'iTerm2 установлен'
-  [[ -d /Applications/iTermBrowserPlugin.app ]] && print 'Browser Plugin установлен'
+  iterm_probe --check || print "Настройка iTerm2 требует внимания. Установка в браузере доступна."
   [[ -f .env ]] && print 'Есть локальная конфигурация'
   [[ ! -x .venv/bin/python ]] || .venv/bin/python -m tg_inbox.setup --check
   exit 0
 fi
 if [[ ${1:-} == --help ]]; then
-  print './install [--iterm] [--telegram] [--model ID] [--effort low|medium] [--no-open] | --check | --restore-iterm'
+  print './install [--new-copy | --fresh] [--iterm [--keep-window-size]] [--telegram] [--model ID] [--effort low|medium] [--no-open] | --check | --update-iterm | --restore-iterm'
   exit 0
+fi
+if [[ ${1:-} == --restore-iterm ]]; then
+  print -u2 'Для отката перейди в папку действующей установки TaskBot.'
+  exit 1
+fi
+if [[ ! -e .env && ! -e .taskbot-instance && ! -L .taskbot-instance ]]; then
+  (setopt noclobber; uuidgen | tr -d '-' | tr A-F a-f > .taskbot-instance)
+  print 'Создан отдельный профиль. Повторные запуски в этой папке выполняй без --fresh.'
+elif [[ ! -e .taskbot-instance && ! -e .venv ]]; then
+  print -u2 'Найдена прежняя конфигурация. Для отдельной установки используй ./install --new-copy --iterm.'
+  exit 1
 fi
 if ! command -v uv >/dev/null; then
   if command -v brew >/dev/null; then

@@ -57,7 +57,8 @@ def test_standalone_excludes_external_routes_and_state(tmp_path, monkeypatch):
             assert "hub_status" not in prompt
             await panel.open_session({"id": "repo"}, "Задача", None, prompt, project="sample", task_id=1)
             panel.orca.start_agent.assert_awaited_once_with(
-                "repo", "Задача", prompt, model=web.CODEX_SESSION_MODEL, effort=web.CODEX_SESSION_EFFORT,
+                "repo", "Задача", prompt + "\n\n" + web.auto_models.guidance(panel, "sample"),
+                model="gpt-6.3-astra", effort="medium",
             )
             upstream.assert_not_awaited()
 

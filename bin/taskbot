@@ -3,11 +3,15 @@ set -euo pipefail
 
 PROJECT=${0:A:h:h}
 PYTHON=$PROJECT/.venv/bin/python
-LABEL=local.taskbot.bot
-WLABEL=local.taskbot.web
+suffix=""
+if [[ -e "$PROJECT/.taskbot-instance" || -L "$PROJECT/.taskbot-instance" ]]; then
+  suffix=$("$PYTHON" -c 'from tg_inbox.instance import SUFFIX; assert SUFFIX; print(SUFFIX)')
+fi
+LABEL=local.taskbot.bot$suffix
+WLABEL=local.taskbot.web$suffix
 AGENTS=$HOME/Library/LaunchAgents
 DOMAIN=gui/$(id -u)
-LOG_DIR=$HOME/Library/Logs/TaskBot
+LOG_DIR=$HOME/Library/Logs/TaskBot$suffix
 
 require_environment() {
   if [[ ! -x $PYTHON ]]; then
@@ -22,10 +26,10 @@ web_url() {
 import os
 import sys
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 
-load_dotenv(sys.argv[1])
-print(f"http://127.0.0.1:{int(os.environ.get('WEB_PORT', '8765'))}")
+values = dotenv_values(sys.argv[1], interpolate=False)
+print(f"http://127.0.0.1:{int(values.get('WEB_PORT') or '8765')}")
 PY
 }
 
@@ -74,11 +78,26 @@ stop_service() {
   local label=$1
   if is_loaded "$label"; then
     launchctl bootout "$DOMAIN/$label"
+    for attempt in {1..100}; do
+      is_loaded "$label" || break
+      sleep 0.1
+    done
+    if is_loaded "$label"; then
+      print -u2 "macOS ещё останавливает $label. Повтори проверку через несколько секунд."
+      return 1
+    fi
   fi
   rm -f "$AGENTS/$label.plist"
 }
 
+if [[ -n $suffix ]]; then
+  "$PYTHON" -c 'from tg_inbox.setup import own_service, WEB, BOT; own_service(WEB); own_service(BOT)'
+fi
 case "${1:-status}" in
+  artifact)
+    shift
+    exec "$PROJECT/.venv/bin/python" -m tg_inbox.artifact_skill "$@"
+    ;;
   ping)
     require_environment
     command_name=$1
@@ -111,7 +130,10 @@ case "${1:-status}" in
     if is_loaded "$WLABEL"; then print "Панель включена. $(web_url)"; else print 'Панель выключена'; fi
     ;;
   log) tail -f "$LOG_DIR/tg-inbox.log" ;;
-  web) open "$(web_url)" ;;
+  web)
+    url=$(web_url)
+    "$PYTHON" -c 'import sys; from tg_inbox.setup import ready; ready(sys.argv[1])' "$url" || exit 1
+    open "$url" ;;
   *)
     print -u2 'taskbot on | off | restart | status | log | web | ping | web-on'
     exit 1

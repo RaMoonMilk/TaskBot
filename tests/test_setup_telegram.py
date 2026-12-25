@@ -41,6 +41,9 @@ def update(text, ident=345, chat_type="private", *, chat_id=None, is_bot=False, 
 def test_connect_only_matching_owner_then_repeat(tmp_path, monkeypatch, capsys):
     env = tmp_path / ".env"
     env.write_text("# Preserve this comment\nWEB_PORT=9551\nTELEGRAM_BOT_TOKEN=\nOWNER_USER_ID=\n")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "999999:" + "x" * 32)
+    monkeypatch.setenv("OWNER_USER_ID", "999")
+    monkeypatch.setenv("BOT_USERNAME", "other_bot")
     seen = []
     monkeypatch.setattr(telegram, "read_token", lambda: TOKEN)
     monkeypatch.setattr(telegram.secrets, "token_urlsafe", lambda n: NONCE)
@@ -59,7 +62,7 @@ def test_connect_only_matching_owner_then_repeat(tmp_path, monkeypatch, capsys):
         assert token == TOKEN
         seen.append((method, params))
         if method == "getMe":
-            return {"is_bot": True, "username": USERNAME}
+            return {"id": 123456, "is_bot": True, "username": USERNAME}
         if method == "getWebhookInfo":
             return {"url": ""}
         assert method == "getUpdates"
@@ -93,7 +96,7 @@ def test_existing_webhook_or_missing_username_stops(tmp_path, monkeypatch, metho
         if command == method:
             return {"url": "https://example.org"} if method == "getWebhookInfo" else {"is_bot": True}
         assert command == "getMe"
-        return {"is_bot": True, "username": USERNAME}
+        return {"id": 123456, "is_bot": True, "username": USERNAME}
 
     monkeypatch.setattr(telegram, "api", api)
     with pytest.raises(telegram.SetupError, match=expected):
@@ -108,6 +111,29 @@ def test_partial_settings_refuse_overwrite(tmp_path):
     with pytest.raises(telegram.SetupError, match="уже есть"):
         telegram.setup(env)
     assert env.read_text() == "OWNER_USER_ID=123"
+
+
+def test_pair_rejects_an_ambiguous_start_update(monkeypatch):
+    monkeypatch.setattr(telegram.secrets, "token_urlsafe", lambda n: NONCE)
+    monkeypatch.setattr(telegram, "api", lambda *a, **k: [
+        update(f"/start {NONCE}", ident=345), update(f"/start {NONCE}", ident=678, update_id=13),
+    ])
+    with pytest.raises(telegram.SetupError, match="нескольких аккаунтов"):
+        telegram.pair_owner(TOKEN, USERNAME)
+
+
+def test_mismatching_bot_id_refuses_pairing(tmp_path, monkeypatch):
+    env = tmp_path / ".env"
+    monkeypatch.setattr(telegram, "read_token", lambda: TOKEN)
+
+    def api(token, command):
+        assert command == "getMe"
+        return {"id": 999999, "is_bot": True, "username": USERNAME}
+
+    monkeypatch.setattr(telegram, "api", api)
+    with pytest.raises(telegram.SetupError, match="другого бота"):
+        telegram.setup(env)
+    assert not env.exists()
 
 
 def test_write_detects_concurrent_changes(tmp_path):

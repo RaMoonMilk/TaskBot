@@ -31,7 +31,7 @@ def test_iterm_new_switch_and_resume(monkeypatch, tmp_path):
             assert script.stat().st_mode & 0o077 == 0
             content = script.read_text()
             script.unlink()
-            assert "gpt-6.2-sol" in content
+            assert "gpt-6.3-astra" in content
             assert ("resume" in content) == (len(calls) > 1)
             if "resume" in content:
                 assert SID in content

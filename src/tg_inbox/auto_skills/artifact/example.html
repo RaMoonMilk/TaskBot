@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEMO-24 · Скидка пропадает при оформлении заказа</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f5,#151618);--paper:light-dark(#fff,#1e2023);--soft:light-dark(#f2f3f5,#25282c);--rule:light-dark(#d9dadf,#383b40);--ink:light-dark(#16171b,#fff);--text:light-dark(#383a42,#e8e8e6);--dim:light-dark(#5e6270,#b2b4b9);--blue:light-dark(#2859bb,#88afff);--tint:light-dark(#e8eefc,#25324d);--red:light-dark(#b73538,#ff908e);--green:light-dark(#19713d,#68db98)}
+:root:has(#day:checked){color-scheme:light}
+:root:has(#night:checked){color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:500 18px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1040px,92%);margin:auto;padding:24px 0 40px}
+header,footer,.line,.total,.source,.theme{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header,footer{font-size:15px;color:var(--dim)}
+header{border-bottom:1px solid var(--rule);padding-bottom:18px}
+.source{justify-content:flex-start;gap:10px}
+.logo{display:flex;align-items:end;gap:3px;padding:5px;width:31px;height:31px;background:var(--tint);border-radius:8px}
+.logo i{flex:1;height:48%;background:var(--blue);border-radius:2px}
+.logo i:nth-child(2){height:100%}.logo i:last-child{height:72%}
+strong,h1,h2,h3{color:var(--ink)}
+.theme{gap:2px;background:var(--soft);padding:3px;border:1px solid var(--rule);border-radius:10px;font-size:14px}
+.theme label{cursor:pointer;padding:4px 10px;border-radius:7px;position:relative}
+.theme input{position:absolute;opacity:0;width:1px;height:1px}
+.theme label:has(:checked){background:var(--paper);color:var(--ink);box-shadow:0 1px 3px #0002}
+.theme label:has(:focus-visible){outline:2px solid var(--blue)}
+.intro{padding:30px 0 24px}
+.meta,.caption,footer,.step b,figcaption{font-size:15px;line-height:1.45;color:var(--dim)}
+.meta{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.key,.step b,a{color:var(--blue)}
+.key{font-weight:700;letter-spacing:.04em}
+.state{display:inline-flex;align-items:center;gap:7px}
+.state:before{content:"";width:8px;height:8px;background:var(--blue);border-radius:50%}
+h1,h2,h3,p,figure,ol{margin:0}
+h1{font-size:clamp(32px,4.5vw,48px);letter-spacing:-.045em;line-height:1.08;margin:12px 0 14px;text-wrap:balance}
+.intro p{max-width:84ch}
+h2{font-size:24px;letter-spacing:-.025em;line-height:1.25;margin-bottom:12px}
+h3{font-size:18px;margin-bottom:4px}
+figure,.checks{background:var(--paper);border:1px solid var(--rule);border-radius:16px;overflow:hidden}
+.compare{display:grid;grid-template-columns:1fr 1fr}
+.price,.receipt{padding:24px 28px}
+.receipt{border-left:1px solid var(--rule);display:grid;align-content:center;gap:9px}
+.line,.total{gap:4px 12px}
+.line span:last-child,.total strong{white-space:nowrap}
+.total{border-top:1px dashed var(--rule);padding-top:12px;margin-top:4px}
+.total strong{font-size:24px}
+.good{color:var(--green)}.bad{color:var(--red)}
+.track{background:var(--soft);border-radius:4px;display:flex;height:10px;margin:7px 0 16px;overflow:hidden}
+.track i{background:var(--blue);width:90%}
+.track em{flex:1;background:repeating-linear-gradient(120deg,var(--red) 0 3px,transparent 3px 6px)}
+.price .track:last-child{margin-bottom:0}
+figcaption{padding:12px 28px;border-top:1px solid var(--rule);background:var(--soft)}
+.details{display:grid;grid-template-columns:2fr 3fr;gap:44px;padding:32px 0}
+.details p+p{margin-top:14px}
+ol{list-style:none;padding:0}
+.step{display:grid;grid-template-columns:32px 1fr;gap:10px}
+.step+.step{margin-top:16px}
+.step b{background:var(--tint);border-radius:8px;text-align:center;line-height:30px;height:30px}
+.checks{padding:22px 28px}
+.checks h2{margin:0}
+.checks .line{padding-bottom:16px}
+.case{display:grid;grid-template-columns:38% 1fr;gap:16px;border-top:1px solid var(--rule);padding:13px 0}
+.case:last-child{padding-bottom:0}
+footer{padding-top:20px}
+@media(max-width:760px){
+main{padding-top:14px}.intro{padding:22px 0 18px}.compare,.details,.case{grid-template-columns:1fr}
+.price,.receipt,.checks{padding:18px}.receipt{border:0;border-top:1px solid var(--rule)}
+figcaption{padding:12px 18px}.details{padding:24px 0;gap:24px}.case{gap:4px}.meta{gap:8px}
+.theme label{padding:4px 8px}.line,.total{font-size:16px}footer{gap:4px}}
+@media print{.theme{display:none}main{width:100%}figure,.case,.step{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="source"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><strong>Студия приложений</strong> / Магазин</div>
+  <div class="theme" role="radiogroup" aria-label="Тема страницы">
+    <label><input type="radio" name="theme" checked>Системная</label>
+    <label><input type="radio" name="theme" id="day">Светлая</label>
+    <label><input type="radio" name="theme" id="night">Тёмная</label>
+  </div>
+</header>
+<article>
+  <section class="intro">
+    <div class="meta"><span class="key">DEMO-24</span><span class="state">План исправления</span><!--TASK_LINKS--></div>
+    <h1>Скидка пропадает при оформлении заказа</h1>
+    <p>Покупатель применяет промокод на 10% и видит в корзине 2 160 ₽. На следующем экране кнопка оплаты показывает 2 400 ₽. Если состав заказа и условия акции не менялись, сумма должна остаться прежней.</p>
+  </section>
+  <figure>
+    <div class="compare">
+      <div class="price">
+        <h2>Откуда взялись лишние 240 ₽</h2>
+        <div class="line"><span>На кнопке оплаты</span><strong class="bad">2 400 ₽</strong></div>
+        <div class="track" aria-hidden="true"><i></i><em></em></div>
+        <div class="line"><span>В корзине</span><strong class="good">2 160 ₽</strong></div>
+        <div class="track" aria-hidden="true"><i></i></div>
+      </div>
+      <div class="receipt">
+        <div class="line"><span>2 товара × 1 200 ₽</span><span>2 400 ₽</span></div>
+        <div class="line good"><span>Промокод −10%</span><span>−240 ₽</span></div>
+        <div class="line"><span>Самовывоз</span><span>0 ₽</span></div>
+        <div class="total"><span>Ожидаемый итог</span><strong>2 160 ₽</strong></div>
+      </div>
+    </div>
+    <figcaption>Пример расчёта по карточке. Расхождение видно до оплаты. Сумма фактического списания неизвестна.</figcaption>
+  </figure>
+  <div class="details">
+    <section>
+      <h2>Что известно</h2>
+      <p>По описанию в карточке разница равна скидке. Возможно, экран оплаты заново складывает цены товаров и пропускает промокод.</p>
+      <p><strong>Как проверить гипотезу</strong><br>Сравнить итог в ответе сервера с суммой на кнопке. Если сервер уже вернул 2 400 ₽, проверить передачу промокода при оформлении.</p>
+    </section>
+    <section>
+      <h2>Как исправить</h2>
+      <ol>
+        <li class="step"><b>01</b><div><h3>Воспроизвести переход</h3>Добавить два товара по 1 200 ₽, выбрать самовывоз и применить скидку. Перейти к оплате без списания.</div></li>
+        <li class="step"><b>02</b><div><h3>Использовать один расчёт</h3>Сохранить промокод при переходе. Показывать в корзине и на кнопке итог одной версии заказа, рассчитанный сервером.</div></li>
+        <li class="step"><b>03</b><div><h3>Учесть изменение цены</h3>Если акция закончилась, показать новый итог и причину изменения. До подтверждения покупателем не отправлять платёж.</div></li>
+      </ol>
+    </section>
+  </div>
+  <section class="checks">
+    <div class="line"><h2>Что проверить перед выпуском</h2><span class="caption">Проверки ещё не запускали</span></div>
+    <div class="case"><strong>Промокод действует</strong><span>Корзина, кнопка и запрос на тестовую оплату показывают одну сумму — 2 160 ₽.</span></div>
+    <div class="case"><strong>Один товар удалён</strong><span>После пересчёта на обоих экранах остаётся 1 080 ₽. Скидка применяется один раз.</span></div>
+    <div class="case"><strong>Промокод удалён</strong><span>За два товара снова нужно заплатить 2 400 ₽. Строка скидки исчезает.</span></div>
+    <div class="case"><strong>Акция закончилась</strong><span>Покупатель видит изменение с 2 160 ₽ до 2 400 ₽ и может вернуться в корзину без списания.</span></div>
+  </section>
+</article>
+<footer><span>Источник — вымышленная карточка DEMO-24</span><span>Демонстрационный пример</span></footer>
+</main>
+</body>
+</html>

@@ -1,7 +1,7 @@
 """Validation without loading the local environment."""
 import re
 
-SESSION_EFFORTS = ("low", "medium", "high", "xhigh")
+SESSION_EFFORTS = ("low", "medium", "high", "xhigh", "max", "ultra", "persistent")
 MODEL_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}")
 
 

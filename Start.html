@@ -12,8 +12,8 @@ a{color:#93b6ff}small{display:block;font-size:16px;color:#bfc2c9}#result{margin-
 </style>
 <main><header><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#83aaff" d="M6 3h20q4 0 4 4v15q0 4-4 4H14l-7 6v-6H6q-4 0-4-4V7q0-4 4-4"/><path fill="none" stroke="#131a29" stroke-width="3" d="m9 14 5 5 9-10"/></svg>TaskBot</header>
 <h1>Установи TaskBot с Codex</h1>
-<p>На Mac скачай архив TaskBot-Setup.zip. Открой локальную сессию Codex с доступом к папке «Загрузки» и отправь ей этот запрос.</p>
-<section><textarea readonly aria-label="Запрос для Codex" id="prompt">Установи мне TaskBot на этом Mac. Найди TaskBot-Setup.zip или распакованную папку TaskBot в Загрузках, открой INSTALL.md и выполни установку по шагам. Настрой iTerm2, предложи подключить Telegram и проверь запуск. Токен в чате не запрашивай.</textarea>
+<p>Оставь папку с этим файлом в «Загрузках». Открой локальную сессию Codex с доступом к папке «Загрузки» и отправь ей этот запрос.</p>
+<section><textarea readonly aria-label="Запрос для Codex" id="prompt">Установи мне TaskBot на этом Mac. Найди распакованную папку TaskBot с этим Start.html в Загрузках, если копий несколько, уточни папку,  открой INSTALL.md и выполни установку по шагам. Проверь версии iTerm2 и Browser Plugin через /bin/zsh install --check. Обновляй iTerm2 только с моего согласия. Используй --new-copy. Предложи iTerm2 или браузер. Для iTerm2 предложи --keep-window-size с пояснением и только с моего согласия, проверь запуск и покажи откат. Не используй данные других установок. Telegram подключай только по моему выбору через нового бота. Проверь запуск. Токен в чате не запрашивай.</textarea>
 <button id="copy">Скопировать запрос для Codex</button><small role="status" id="result"></small></section>
 <p>Codex проверит программы, подберёт порт и откроет панель. Если macOS запросит разрешение, агент подскажет, какую кнопку нажать.</p>
 <small>Telegram можно пропустить. Для подключения создай бота в <a href="https://t.me/BotFather">@BotFather</a> и вставь токен только в локальное окно TaskBot.</small>

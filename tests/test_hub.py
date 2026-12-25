@@ -48,7 +48,7 @@ class FakeOrca:
         self.calls.append(("open", worktree_id, title, command, effort, model))
         return {"handle": "new", "tab_id": "t-new", "worktree_id": worktree_id, "provider": "codex"}
 
-    async def resume_session(self, worktree_id, title, session_id, command, *, effort, model):
+    async def resume_session(self, worktree_id, title, session_id, command, *, effort, model, prompt=""):
         self.calls.append(("resume", worktree_id, title, session_id, effort, model))
         return {"handle": "res", "tab_id": "t-res", "worktree_id": worktree_id}
 
@@ -73,7 +73,7 @@ def make_panel(fake, tmp_path, monkeypatch):
     monkeypatch.setattr(sessions, "CODEX_HOME", tmp_path / "codex")
     monkeypatch.setattr(sessions, "CLAUDE_PROJECTS", tmp_path / "projects")
     panel = web.Panel.__new__(web.Panel)
-    panel.cfg = SimpleNamespace(codex_bin="codex")
+    panel.cfg = SimpleNamespace(codex_bin="codex", data_dir=tmp_path)
     panel.db = DB(":memory:")
     panel.orca = fake
     panel._agent_locks = {}
@@ -114,7 +114,7 @@ def test_hub_created_then_switched(tmp_path, monkeypatch):
     panel.repos = repos
     assert json.loads(open_hub(panel).text) == {"action": "started"}
     kind, worktree, title, command, effort, model = fake.calls[0]
-    assert (kind, worktree, title, effort, model) == ("open", "r::/m", "Hub proj", "medium", "gpt-6.2-sol")
+    assert (kind, worktree, title, effort, model) == ("open", "r::/m", "Hub proj", "medium", "gpt-6.3-astra")
     assert "оркестратор проекта proj" in command and str(tmp_path / ".claude/HUB.md") in command
     assert json.loads(panel.db.get_setting("hub.proj.agent"))["tab_id"] == "t-new"
     assert json.loads(open_hub(panel).text) == {"action": "switched"}
@@ -139,7 +139,7 @@ def test_hub_resumes_only_session_with_transcript(tmp_path, monkeypatch):
     transcript.write_text("{}")
     panel.db.set_setting("hub.proj.agent", json.dumps({"handle": "old", "tab_id": "gone"}))
     assert json.loads(open_hub(panel).text) == {"action": "resumed"}
-    assert fake.calls[-1] == ("resume", "r::/m", "Hub proj", SID, "medium", "gpt-6.2-sol")
+    assert fake.calls[-1] == ("resume", "r::/m", "Hub proj", SID, "medium", "gpt-6.3-astra")
 
 
 def test_unknown_project_is_refused(tmp_path, monkeypatch):

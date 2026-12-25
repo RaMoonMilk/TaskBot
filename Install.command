@@ -2,16 +2,18 @@
 set -eu
 umask 077
 cd "${0:A:h}"
-target="$HOME/Applications/TaskBot"
-if [[ "$PWD" != "$target" ]]; then
-  if [[ -e "$target" || -L "$target" || -f "$HOME/Library/LaunchAgents/local.taskbot.web.plist" ]]; then
-    print -u2 'Уже есть установка TaskBot. Открой Start.html и попроси Codex проверить её. Файлы сохранены.'
-    exit 1
-  fi
-  mkdir -p "$HOME/Applications"
-  mkdir "$target"
-  cp -R install bin src skills app README.md INSTALL.md Start.html Install.command .env.example pyproject.toml uv.lock .python-version hub-template.md "$target/"
-  cd "$target"
-fi
-print 'Устанавливаю TaskBot для браузера. Настройки iTerm2 останутся прежними.'
-exec /bin/zsh install
+print 'Создам новую копию TaskBot без прежних задач и подключения к Telegram.'
+print '1 — iTerm2 с отдельным профилем Codex. Откат в меню «Тема → Вкладки iTerm2».'
+print '2 — Открыть панель в браузере, оставить iTerm2 как есть.'
+read -r 'choice?Выбери 1 или 2. Для отмены нажми Enter. '
+case "$choice" in
+  1)
+    print 'Сохранять размер окна при показе и скрытии вкладок? Это общая настройка iTerm2. Откат доступен в меню «Тема».'
+    read -r 'keep?1 — включить, Enter — оставить как есть. '
+    if [[ $keep == 1 ]]; then
+      exec /bin/zsh install --new-copy --iterm --keep-window-size
+    fi
+    exec /bin/zsh install --new-copy --iterm ;;
+  2) exec /bin/zsh install --new-copy ;;
+  *) print 'Установка отменена.' ;;
+esac

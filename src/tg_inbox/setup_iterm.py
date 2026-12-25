@@ -1,5 +1,7 @@
 """Install iTerm2's optional TaskBot components and manage tab preferences."""
 
+from __future__ import annotations
+
 import argparse
 import fcntl
 import hashlib
@@ -7,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -31,6 +34,7 @@ PREFERENCES = {
     "PreserveWindowSizeWhenTabBarVisibilityChanges": True,
     "PreserveWindowSizeToKeepOnScreenWhenTabBarVisibilityChanges": False,
 }
+SIZE_KEYS = {key for key in PREFERENCES if key.startswith("PreserveWindowSize")}
 MANUAL_TABS = (
     "Открой iTerm2 → Настройки → Внешний вид. Выбери расположение вкладок слева. "
     "В разделе «Вкладки» включи сохранение размера окна при показе и скрытии панели. "
@@ -65,37 +69,63 @@ def iterm_running() -> bool:
     return result.returncode == 0
 
 
-def ensure_app(app_dirs: tuple[Path, ...]) -> Path:
+def bundle_version(path: Path, identifier: str) -> tuple[int, ...]:
+    try:
+        info = plistlib.loads((path / "Contents/Info.plist").read_bytes())
+        version = info.get("CFBundleShortVersionString")
+        if (info.get("CFBundleIdentifier") != identifier or not isinstance(version, str)
+                or not re.fullmatch(r"[0-9]+(?:[.][0-9]+){1,3}", version)):
+            raise ValueError
+        print(f"{path.name} — {version}")
+        return tuple(map(int, version.split(".")))
+    except (OSError, AttributeError, ValueError, plistlib.InvalidFileException):
+        raise SetupError(f"Не удалось проверить версию {path}. Проверь приложение вручную.") from None
+
+
+def check_app(path: Path) -> bool:
+    # Browser profiles appeared in iTerm2 3.6.
+    return bundle_version(path, DOMAIN) >= (3, 6)
+
+
+def check_plugin(applications: Path) -> None:
+    path = applications / PLUGIN_NAME
+    if not path.is_dir():
+        raise SetupError("Browser Plugin отсутствует. При выборе iTerm2 установщик добавит его в /Applications.")
+    if path.is_symlink() or bundle_version(path, DOMAIN + ".iTermBrowserPlugin") < (1, 0):
+        raise SetupError(f"Проверь Browser Plugin в /Applications. Инструкция — {PLUGIN_PAGE}")
+    try:
+        run("/usr/bin/codesign", "--verify", "--deep", "--strict", "-R=" + PLUGIN_REQUIREMENT, str(path))
+    except (OSError, subprocess.SubprocessError):
+        raise SetupError(f"Не удалось подтвердить подпись Browser Plugin. Проверь {PLUGIN_PAGE}") from None
+    print("Подпись Browser Plugin проверена.")
+
+
+def ensure_app(app_dirs: tuple[Path, ...], *, allow_update: bool = False) -> Path:
     installed = app_path(app_dirs)
+    if installed and check_app(installed):
+        return installed
+    if installed and not allow_update:
+        raise SetupError("Нужен iTerm2 версии 3.6 или новее. После согласия на обновление "
+                         "выполни /bin/zsh install --update-iterm или обнови через меню iTerm2.")
+    if iterm_running():
+        raise SetupError("iTerm2 открыт. Сохрани работу и закрой приложение самостоятельно "
+                         "перед установкой или обновлением. Можно продолжить в браузере.")
     brew = brew_path()
-    if brew:
-        managed = run(brew, "list", "--cask", "--versions", "iterm2", timeout=60, check=False)
-        is_managed = managed.returncode == 0 and managed.stdout.strip().startswith(b"iterm2 ")
-        if installed and is_managed:
-            if iterm_running():
-                print("iTerm2 открыт. Обновление доступно после закрытия сессий и повторного запуска настройки.")
-            else:
-                print("Проверяю обновления iTerm2 через Homebrew.", flush=True)
-                run(brew, "upgrade", "--cask", "--greedy", "iterm2", timeout=600)
-        elif not installed:
-            if is_managed:
-                raise SetupError("Homebrew видит пакет iTerm2, но приложение отсутствует. "
-                                 "Восстанови его командой brew reinstall --cask iterm2.")
-            if iterm_running():
-                raise SetupError("iTerm2 уже открыт из другой папки. Перемести его в /Applications "
-                                 "или закрой после завершения сессий и повтори установку.")
-            print("Устанавливаю iTerm2 через Homebrew.", flush=True)
-            run(brew, "install", "--cask", "iterm2", timeout=600)
-        else:
-            print("Для этой установки проверь версию через меню iTerm2 → Проверить обновления.")
-    elif installed:
-        print("Для этой установки проверь версию через меню iTerm2 → Проверить обновления.")
+    if not brew:
+        raise SetupError("Обнови iTerm2 через меню приложения или скачай с https://iterm2.com/downloads.html.")
+    result = run(brew, "list", "--cask", "--versions", "iterm2", timeout=60, check=False)
+    managed = result.returncode == 0 and result.stdout.strip().startswith(b"iterm2 ")
+    if installed:
+        if not managed or installed.parent != app_dirs[0]:
+            raise SetupError("Обнови iTerm2 через меню приложения и повтори проверку.")
+        run(brew, "upgrade", "--cask", "--greedy", "iterm2", timeout=600)
+    elif managed or allow_update:
+        raise SetupError("Не нашёл приложение iTerm2. Проверь папку «Программы».")
     else:
-        raise SetupError("Скачай iTerm2 с https://iterm2.com/downloads.html, перетащи его в "
-                         "«Программы» и повтори настройку.")
+        run(brew, "install", "--cask", "iterm2", timeout=600)
     installed = app_path(app_dirs)
-    if not installed:
-        raise SetupError("Не найден iTerm2 в «Программах». Проверь, завершилась ли установка.")
+    if not installed or not check_app(installed):
+        raise SetupError("Не найден совместимый iTerm2 после установки. Проверь версию через меню приложения.")
     return installed
 
 
@@ -177,7 +207,7 @@ def same(current: bool | int | None, wanted: bool | int) -> bool:
     return type(current) is type(wanted) and current == wanted
 
 
-def tab_preferences(path: Path, restore: bool) -> None:
+def tab_preferences(path: Path, restore: bool, *, size_only: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.with_suffix(".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -189,6 +219,8 @@ def tab_preferences(path: Path, restore: bool) -> None:
         if current.get("LoadPrefsFromCustomFolder"):
             raise SetupError("iTerm2 загружает настройки из отдельной папки. " + MANUAL_TABS)
         if restore:
+            if size_only and before.keys() - SIZE_KEYS:
+                raise SetupError("Неожиданные параметры в резервной копии размера окна.")
             for key, original in before.items():
                 # A value changed later in iTerm2 belongs to the user.
                 if same(current.get(key), PREFERENCES[key]):
@@ -199,6 +231,8 @@ def tab_preferences(path: Path, restore: bool) -> None:
             changes = {}
             for key, wanted in PREFERENCES.items():
                 value = current.get(key)
+                if size_only and key not in SIZE_KEYS:
+                    continue
                 if key == "HideTab" or key in before or same(value, wanted):
                     continue
                 if value is not None and type(value) is not type(wanted):
@@ -218,32 +252,60 @@ def tab_preferences(path: Path, restore: bool) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Настройка iTerm2 для TaskBot")
-    parser.add_argument("--restore", action="store_true", help="восстановить настройки вкладок")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--keep-window-size", action="store_true")
+    modes.add_argument("--restore", action="store_true", help="восстановить настройки вкладок")
+    modes.add_argument("--check", action="store_true")
+    modes.add_argument("--update-iterm", action="store_true")
     args = parser.parse_args(argv)
     if sys.platform != "darwin":
         print("Интеграция с iTerm2 доступна на macOS.", file=sys.stderr)
         return 1
-    support = Path.home() / "Library/Application Support/TaskBot"
     applications = Path("/Applications")
-    path = support / "iterm-appearance.json"
+    dirs = (applications, Path.home() / "Applications")
     try:
+        if args.check:
+            app = app_path(dirs)
+            compatible = app is not None and check_app(app)
+            if not app:
+                print("iTerm2 не найден.")
+            elif not compatible:
+                print("Для панели требуется обновление iTerm2 до 3.6 или новее.")
+            else:
+                print("Версия iTerm2 поддерживает браузерные профили.")
+            print("iTerm2 открыт." if iterm_running() else "iTerm2 закрыт.")
+            check_plugin(applications)
+            prefs = read_preferences()
+            if app:
+                print("Сохранение размера окна iTerm2:", "включено" if all(
+                    same(prefs.get(k), PREFERENCES[k]) for k in SIZE_KEYS) else "можно включить с --iterm --keep-window-size")
+            return 0 if compatible else 1
+        if args.update_iterm:
+            ensure_app(dirs, allow_update=True)
+            return 0
+        from .instance import SUPPORT as support
+        path = support / "iterm-appearance.json"
         if not args.restore:
-            ensure_app((applications, Path.home() / "Applications"))
+            ensure_app(dirs)
             ensure_plugin(applications)
+            check_plugin(applications)
         from .config import load
         from .db import DB
         from .iterm_environment import change
         db = DB(load(False).data_dir / "tg-inbox.db")
         try:
-            print(change(db, not args.restore, path, installer=True)["message"])
+            state = change(db, not args.restore, path, installer=True, keep_size=args.keep_window_size)
+            print(state["message"])
+            if not args.restore:
+                print(state.get("profile") or "TaskBot", "— Тема → Вкладки iTerm2 → Вернуть свои настройки. Или ./install --restore-iterm")
         finally:
             db.conn.close()
     except SetupError as exc:
         print(str(exc), file=sys.stderr)
         return 1
     except (subprocess.SubprocessError, ValueError, OSError):
-        print("Не удалось завершить настройку iTerm2. Проверь, открывается ли приложение, "
-              "и разрешено ли изменение настроек. " + MANUAL_TABS, file=sys.stderr)
+        print("Не удалось завершить настройку iTerm2. Проверь приложение через меню iTerm2, "
+              "затем повтори /bin/zsh install --check. Работу можно продолжить в браузере.", file=sys.stderr)
         return 1
     return 0
 

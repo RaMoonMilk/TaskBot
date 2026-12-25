@@ -18,7 +18,7 @@ def isolated_environment(monkeypatch, tmp_path):
 def test_defaults_and_partial_project_profiles(monkeypatch):
     panel = object.__new__(web.Panel)
     panel.cfg = config.load(False)
-    assert panel.session_settings("demo") == ("gpt-6.2-sol", "medium")
+    assert panel.session_settings("demo") == ("gpt-6.3-astra", "medium")
 
     monkeypatch.setenv("CODEX_MODEL", "chat-only")
     monkeypatch.setenv("TASKBOT_SESSION_MODEL", "gpt-6.3-astra")
@@ -68,19 +68,20 @@ def test_model_passed_to_start_and_resume(monkeypatch, tmp_path):
 
     async def scenario():
         wt = {"id": "test"}
+        rule = web.auto_models.guidance(panel, "demo")
         await panel.open_session(wt, "task", None, "new-session prompt", project="demo", task_id=task_id)
-        panel.orca.start_agent.assert_awaited_once_with("test", "task", "new-session prompt", **settings)
+        panel.orca.start_agent.assert_awaited_once_with("test", "task", "new-session prompt" + "\n\n" + rule, **settings)
         panel.orca.start_agent.reset_mock()
         await panel.open_session(wt, "orchestrator", None, "hub prompt", project="demo")
-        panel.orca.start_agent.assert_awaited_once_with("test", "orchestrator", "hub prompt", **settings)
+        panel.orca.start_agent.assert_awaited_once_with("test", "orchestrator", "hub prompt" + "\n\n" + rule, **settings)
 
         sid = "11111111-1111-4111-8111-111111111111"
         await panel.open_session(wt, "task", sid, "", project="demo", task_id=task_id)
-        panel.orca.resume_session.assert_awaited_once_with("test", "task", sid, panel.cfg.codex_bin, **settings)
+        panel.orca.resume_session.assert_awaited_once_with("test", "task", sid, panel.cfg.codex_bin, prompt=web.auto_models.resume(panel.db, "other", "", rule + web.artifact_skill.instruction({"id": task_id})), **settings)
 
         result = await panel.open_iterm(panel.db.get_task(task_id), force_new=True)
         assert result.status == 200
-        assert launch.await_args.args[4:] == ("new-session prompt", None, "chosen-model", "low")
+        assert launch.await_args.args[4:] == ("new-session prompt" + "\n\n" + rule, None, "chosen-model", "low")
         panel.db.set_session(task_id, sid)
         result = await panel.open_iterm(panel.db.get_task(task_id), force_new=False)
         assert result.status == 200

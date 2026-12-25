@@ -13,6 +13,9 @@ from urllib.request import ProxyHandler, build_opener
 import uuid
 
 HOME = Path.home()
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from tg_inbox.instance import SUFFIX
 SCRIPT = Path(__file__).resolve()
 LAUNCHER = SCRIPT.with_name("taskbot")
 OPEN_TAB = """
@@ -32,7 +35,7 @@ on run argv
                 end repeat
             end repeat
         end repeat
-        if (count of windows) is 0 then
+        if (count of windows) is 0 or item 2 of argv is "separate" then
             create window with profile wanted
         else
             tell current window to create tab with profile wanted
@@ -59,12 +62,12 @@ def profile():
     settings = plistlib.loads(subprocess.check_output(["/usr/bin/defaults", "export", "com.googlecode.iterm2", "-"]))
     panel_url = urlsplit(URL)
     port = panel_url.port
-    name = f"TaskBot Panel {port}"
-    guid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"taskbot://panel/{port}")).upper()
-    path = HOME / f"Library/Application Support/iTerm2/DynamicProfiles/taskbot-panel-{port}.json"
+    name = f"TaskBot Panel {port}{SUFFIX}"
+    guid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"taskbot://panel/{port}{SUFFIX}")).upper()
+    path = HOME / f"Library/Application Support/iTerm2/DynamicProfiles/taskbot-panel-{port}{SUFFIX}.json"
     for item in settings.get("New Bookmarks", []):
         item_name = item.get("Name", "")
-        if item_name.casefold() == "taskbot":
+        if not SUFFIX and item_name.casefold() == "taskbot":
             url = urlsplit(item.get("Initial URL", ""))
             if (item.get("Custom Command") == "Browser" and url.scheme == panel_url.scheme
                     and url.netloc in (panel_url.netloc, f"localhost:{port}") and url.path in ("", "/")):
@@ -88,7 +91,7 @@ def profile():
                 pass
             else:
                 # Запоминаем только созданный здесь профиль, а не одноимённый чужой.
-                support = HOME / "Library/Application Support/TaskBot"
+                support = HOME / "Library/Application Support" / ("TaskBot" + SUFFIX)
                 support.mkdir(parents=True, exist_ok=True)
                 receipt = support / f"panel-{port}.json"
                 stat = staging.stat()
@@ -103,9 +106,10 @@ def profile():
 
 def ready():
     try:
-        with build_opener(ProxyHandler({})).open(URL, timeout=2) as response:
-            return b"<title>TaskBot</title>" in response.read(4096)
-    except OSError:
+        with build_opener(ProxyHandler({})).open(URL + "api/onboarding", timeout=2) as response:
+            data = json.load(response)
+            return isinstance(data, dict) and data.get("instance") == SUFFIX.lstrip("-")
+    except (OSError, ValueError):
         return False
 
 
@@ -135,7 +139,7 @@ def main():
     if args.browser:
         subprocess.run(["open", URL], check=True)
     else:
-        subprocess.run(["osascript", "-e", OPEN_TAB, name], check=True)
+        subprocess.run(["osascript", "-e", OPEN_TAB, name, "separate" if SUFFIX else "shared"], check=True)
 
 
 if __name__ == "__main__":

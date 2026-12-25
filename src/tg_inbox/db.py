@@ -61,6 +61,10 @@ CREATE TABLE IF NOT EXISTS task_prs (
   PRIMARY KEY (task_id, repo, number)
 );
 -- Локальные документы веб-панели, отдельно от карточек и ссылок в Telegram.
+CREATE TABLE IF NOT EXISTS task_reports (
+  task_id INTEGER PRIMARY KEY REFERENCES tasks(id) ON DELETE CASCADE,
+  html TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS task_artifacts (
   id INTEGER PRIMARY KEY,
   task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,

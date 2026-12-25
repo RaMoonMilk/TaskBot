@@ -5,10 +5,9 @@ from tg_inbox.db import DB
 
 
 def test_shared_github_cli(monkeypatch, tmp_path):
-    for k, v in dict(TELEGRAM_BOT_TOKEN="test", OWNER_USER_ID="1", DATA_DIR=str(tmp_path),
-                     GH_BIN="/custom/gh", GH_OWNER="").items():
+    for k, v in dict(DATA_DIR=str(tmp_path), GH_BIN="/custom/gh", GH_OWNER="").items():
         monkeypatch.setenv(k, v)
-    cfg = config.load()
+    cfg = config.load(False)
     assert cfg.gh_bin == "/custom/gh"
     assert cfg.gh_owner == ""
 
